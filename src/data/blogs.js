@@ -1150,84 +1150,264 @@ return result`,
 
   {
     slug: 'account-switching-like-a-pro',
-    title: 'Account Switching Like a Pro: Firebase Authentication, Firebase Admin SDK, Cloud Functions',
-    subtitle: null,
-    tags: ['Flutter', 'Firebase', 'Auth'],
+    title: 'Account Switching Like a Pro: Understanding Firebase Custom Tokens and Their One-Hour Limit',
+    subtitle:
+      'What it takes to keep several Firebase accounts in one Flutter app, and where the custom token approach runs out.',
+    tags: ['Flutter', 'Firebase', 'Auth', 'Node.js'],
     excerpt:
-      'Manage multiple Firebase accounts in one Flutter app — custom tokens minted by a Cloud Function, stored securely, one tap to switch. No more logging in and out.',
-    repo: null,
+      'Firebase Authentication keeps one signed-in user per app. Custom tokens let you switch without passwords — but they expire after one hour. The full flow, the Node.js token server, and where the approach runs out.',
+    repo: { label: 'AuthSync', url: 'https://github.com/anjumArnab/AuthSync' },
     url: 'https://medium.com/@anjumarnab050/account-switching-like-a-pro-firebase-authentication-firebase-admin-sdk-cloud-functions-ed64b36b4054',
     content: [
-      { type: 'lede', text: "Tired of constantly logging in and out of your app with multiple accounts? Well, say no more! Here's a seamless way to manage multiple accounts in your Flutter app using Firebase Authentication and custom tokens — because who has time to keep entering passwords?" },
-      { type: 'p', text: "So, here's how it works:" },
-      { type: 'p', text: '**User Logs In (The Usual Way):** First, the user enters their email and password (just like any regular login). After a successful login, we grab their unique ID (UID) and send it over to Firebase Cloud Functions.' },
-      { type: 'p', text: '**Cloud Function Magic:** The Cloud Function takes the UID and creates a custom token just for that user. Think of it as a golden key that lets them unlock their account without the hassle of typing in their credentials every single time!' },
-      { type: 'p', text: '**Store That Token (Safely, of Course):** We securely store this new custom token on the user’s device using `FlutterSecureStorage`. So whenever they need it, it’s just one tap away (no more remembering passwords).' },
-      { type: 'p', text: "**Jump Between Accounts:** Now, when the user decides they want to switch to another account, they don't have to log out and go through the whole painful login process. Instead, they just grab the stored custom token from `FlutterSecureStorage`, and boom — they're instantly logged in with the new account." },
+      { type: 'h2', text: 'TL;DR' },
+      { type: 'p', text: 'Firebase Authentication keeps one signed-in user per app instance. Signing in to a second account replaces the first.' },
+      { type: 'p', text: 'To switch accounts without entering a password every time, we ask a small Node.js server to create a custom token for each account, store it securely, and sign in with it when the user switches.' },
+      { type: 'p', text: 'It works, with one catch: a custom token expires after one hour. This post explains the flow and the limit.' },
+
+      { type: 'h2', text: 'Why Firebase gives you only one account' },
+      { type: 'p', text: '`FirebaseAuth.instance` has a single `currentUser`. There is no list of signed-in users and no switch method.' },
+      { type: 'p', text: 'So an app that offers **Add another account** has to do two things itself:' },
+      {
+        type: 'list',
+        items: [
+          'Remember which accounts have been used on this device.',
+          "Get back into any of them without the user's password.",
+        ],
+      },
+      { type: 'p', text: 'Saving passwords on the device is not an option. A custom token is a better fit. It is a signed credential, created by the Firebase Admin SDK, that signs in one specific user through `signInWithCustomToken`.' },
+
+      { type: 'h2', text: 'How the switch works' },
+      { type: 'p', text: 'Three different tokens take part, and it helps to keep them apart:' },
+      { type: 'p', text: '**ID token:** proves who the current user is. The app sends it to our server. It lasts one hour, and the Firebase SDK renews it.' },
+      { type: 'p', text: '**Custom token:** created by our server for one user. The app can exchange it for a signed-in session. It lasts one hour.' },
+      { type: 'p', text: '**Refresh token:** held by the Firebase SDK to keep the current session alive. Switching accounts replaces the session and this token with it.' },
       {
         type: 'code',
-        lang: 'dart',
-        code: `/// Step 1: User signs in with email & password
-
-UserCredential userCredential = await FirebaseAuth.instance
-    .signInWithEmailAndPassword(email: email, password: password);
-
-String uid = userCredential.user!.uid;
-
-/// Step 2.1: Send UID to Cloud Function to get a custom token
-final callable = FirebaseFunctions.instance.httpsCallable('getCustomToken');
-final result = await callable.call({'uid': uid});
-final customToken = result.data['customToken'];`,
+        lang: 'text',
+        code: `App                          Our server                    Firebase
+ |-- sign in ------------------------------------------------>|
+ |<------------------------------------------------ ID token -|
+ |-- uid + ID token ------------>|
+ |                               |  verify the ID token
+ |                               |  check that the uid matches
+ |                               |  sign a custom token
+ |<-------------- custom token --|
+ |   save it in secure storage
+ |
+ |   later, when the user switches
+ |-- signInWithCustomToken ---------------------------------->|
+ |<----------------------------- new session for that user ---|`,
       },
+      { type: 'p', text: 'Notice that the switch itself does not touch our server, as long as the saved token is still fresh.' },
+      { type: 'p', text: 'The app is AuthSync, built with Flutter, provider, get_it, go_router, dio, and flutter_secure_storage. The server is a small Express app. The full source is here: [AuthSync](https://github.com/anjumArnab/AuthSync)' },
+
+      { type: 'h2', text: 'The backend' },
+      { type: 'p', text: 'Creating a custom token needs your service account key, which has admin access to your Firebase project. It belongs on a server and never inside the app.' },
+      { type: 'p', text: 'The server is split into a few small files:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `authsync-server/
+  server.js
+  src/
+    app.js
+    config/firebase.js
+    middleware/verifyFirebaseToken.js
+    middleware/errorHandlers.js
+    routes/api.js
+    routes/health.js`,
+      },
+
+      { type: 'h3', text: '1. Starting the Admin SDK' },
+      { type: 'p', text: "`config/firebase.js` reads the service account from an environment variable, or from a local `serviceAccountKey.json` file that is kept out of git:" },
       {
         type: 'code',
         lang: 'javascript',
-        code: `/// Step 2.2 Cloud Function (Node.js):
+        code: `function initFirebase() {
+  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_KEY
+    ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY)
+    : require('../../serviceAccountKey.json');
 
-exports.getCustomToken = functions.https.onCall(async (data, context) => {
-  // Verify that the user is authenticated
-  if (!context.auth) {
-    throw new functions.https.HttpsError('unauthenticated', 'User must be authenticated');
-  }
+  admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount),
+    projectId: process.env.FIREBASE_PROJECT_ID,
+  });
+}`,
+      },
+      { type: 'p', text: 'The key must come from the same Firebase project as the app. A custom token signed for a different project is rejected at sign-in.' },
 
-  const uid = data.uid;
-  if (!uid) {
-    throw new functions.https.HttpsError('invalid-argument', 'UID is required');
-  }
+      { type: 'h3', text: '2. Setting up the app' },
+      { type: 'p', text: '`app.js` puts the safety layers in front of the routes:' },
+      {
+        type: 'code',
+        lang: 'javascript',
+        code: `const app = express();
 
-  // Verify that the UID passed matches the authenticated user's UID
-  if (context.auth.uid !== uid) {
-    throw new functions.https.HttpsError('permission-denied', 'You do not have permission to request a custom token for this UID');
+app.use(helmet()); // security headers
+app.use(cors(corsOptions())); // allowed browser origins
+app.use(express.json({ limit: '10mb' }));
+
+app.use(
+  '/api/',
+  rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 100, // per IP per window
+    message: 'Too many requests from this IP, please try again later.',
+  })
+);
+
+app.use('/health', healthRoutes);
+app.use('/api', apiRoutes);
+
+app.use(notFound);
+app.use(errorHandler);`,
+      },
+      { type: 'p', text: "`corsOptions` reads a comma-separated list from `CORS_ORIGINS`. If the list is empty, any origin is allowed during development and none in production. Native mobile apps send no Origin header, so CORS does not affect them." },
+
+      { type: 'h3', text: '3. Verifying who is asking' },
+      { type: 'p', text: 'Every `/api` request must carry the user\u2019s ID token in the Authorization header:' },
+      {
+        type: 'code',
+        lang: 'javascript',
+        code: `async function verifyFirebaseToken(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({
+      error: 'Unauthorized',
+      message: 'Missing or invalid authorization header',
+    });
   }
 
   try {
-    const customToken = await admin.auth().createCustomToken(uid);
-    return { customToken };
+    const idToken = authHeader.split('Bearer ')[1];
+    req.user = await admin.auth().verifyIdToken(idToken);
+    next();
   } catch (error) {
-    throw new functions.https.HttpsError('internal', error.message);
+    console.error('Token verification error:', error);
+    res.status(401).json({
+      error: 'Unauthorized',
+      message: 'Invalid or expired token',
+    });
+  }
+}`,
+      },
+      { type: 'p', text: "`verifyIdToken` checks that the token was signed by Google, was issued for our project, and has not expired. If all of that holds, req.user contains the caller's decoded claims, including the `uid`. From here on, the server trusts req.user and not anything typed into the request body." },
+
+      { type: 'h3', text: '4. Creating the custom token' },
+      {
+        type: 'code',
+        lang: 'javascript',
+        code: `router.use(verifyFirebaseToken);
+
+router.post('/generateCustomToken', async (req, res) => {
+  try {
+    const { uid } = req.body;
+
+    if (!uid) {
+      return res.status(400).json({
+        error: 'Bad Request',
+        message: 'UID is required',
+      });
+    }
+
+    // A user may only request a token for their own UID.
+    if (req.user.uid !== uid) {
+      return res.status(403).json({
+        error: 'Forbidden',
+        message: 'You do not have permission to request a custom token for this UID',
+      });
+    }
+
+    const customToken = await admin.auth().createCustomToken(uid);
+
+    // Log without exposing the token.
+    console.log(\`Custom token generated for user: \${uid} at \${new Date().toISOString()}\`);
+
+    res.json({
+      success: true,
+      customToken,
+      expiresIn: '1h',
+    });
+  } catch (error) {
+    console.error('Error generating custom token:', error);
+    res.status(500).json({
+      error: 'Internal Server Error',
+      message: 'Failed to generate custom token',
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined,
+    });
   }
 });`,
       },
+      { type: 'p', text: "Why the UID check matters: without it, any signed-in user could request a token for somebody else's account and sign in as them." },
+
+      { type: 'h2', text: 'What createCustomToken actually does' },
+      { type: 'p', text: 'It builds a JWT and signs it with the private key from your service account. Decoded, the payload looks like this:' },
+      {
+        type: 'code',
+        lang: 'json',
+        code: `{
+  "iss": "firebase-adminsdk-xxxxx@your-project.iam.gserviceaccount.com",
+  "sub": "firebase-adminsdk-xxxxx@your-project.iam.gserviceaccount.com",
+  "aud": "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit",
+  "uid": "the-user-uid",
+  "iat": 1795000000,
+  "exp": 1795003600
+}`,
+      },
+      { type: 'p', text: '`uid` says who the token signs in. iat and exp are one hour apart. iss and sub name your service account.' },
+      { type: 'p', text: 'When the app calls `signInWithCustomToken`, Firebase checks the signature against that service account. Only the holder of the private key can produce it, so Firebase accepts the `uid` inside and starts a session for that user.' },
+      { type: 'p', text: 'That is also why the app can read the token but cannot change it. Editing the `uid` or the expiry breaks the signature.' },
+
+      { type: 'h2', text: 'Saving the account' },
+      { type: 'p', text: 'Right after sign-in, the app requests a token and builds a record for the account: UID, email, display name, photo, a label, the custom token, and when the account was added and last used.' },
+      { type: 'p', text: 'All records are stored as one JSON list in `flutter_secure_storage`. A second key holds the UID of the active account. Saving an account that is already in the list updates it instead of adding a duplicate.' },
+      { type: 'p', text: 'One detail: the request has to be made while that user is signed in, because the server only creates a token for the UID in the ID token. You cannot fetch a token for an account later from a different one.' },
+
+      { type: 'h2', text: 'Switching' },
+      { type: 'p', text: 'The accounts screen lists the saved accounts, most recently used first. When the user picks one, the app checks the token before using it. It reads the exp claim, without calling the server, and treats anything with less than five minutes left as expired.' },
       {
         type: 'code',
         lang: 'dart',
-        code: `/// Step 3: Store custom token securely on the client
-final storage = FlutterSecureStorage();
+        code: `final account = await _storageService.getAccount(uid);
+if (account == null) {
+  return AccountSwitchResponse(result: AccountSwitchResult.userNotFound);
+}
 
-await storage.write(key: '\${uid}_token', value: customToken);
-await storage.write(key: '\${uid}_email', value: email); // Optional
-await storage.write(key: '\${uid}_label', value: "Work Account"); // Optional
+if (CustomTokenService.isTokenLikelyExpired(account.customToken)) {
+  final refresh = await _refreshAccountToken(uid);
+  if (refresh.result != AccountSwitchResult.success) return refresh;
+}
 
-// Then later when switching accounts:
-String uid = "user1UID"; // or get from saved list
-String? customToken = await storage.read(key: '\${uid}_token');
-
-if (customToken != null) {
-  await FirebaseAuth.instance.signInWithCustomToken(customToken);
-}`,
+final updated = await _storageService.getAccount(uid); // may have a new token
+await _auth.signInWithCustomToken(updated!.customToken);
+await _storageService.setActiveAccount(uid);`,
       },
-      { type: 'p', text: 'This method allows multiple accounts to live happily side-by-side in one app with zero hassle. And the best part? It keeps everything secure while making account switching smoother than buttered toast.' },
-      { type: 'p', text: 'So go ahead, add that **Add another account** feature to your app and make your users’ lives a little bit easier.' },
+      { type: 'p', text: 'Removing an account deletes its record and token from the device. The Firebase account itself is not touched.' },
+
+      { type: 'h2', text: 'Where it stops working' },
+      { type: 'p', text: 'A custom token is valid for one hour from the moment it is created. Signing in with it does not extend it.' },
+      { type: 'p', text: 'Our refresh step signs in with the saved token and asks the server for a new one. That only works while the old token is still valid, which in practice means a switch made in its last five minutes. After the hour is over, there is nothing left to renew it with.' },
+      { type: 'p', text: 'At that point, AuthSync shows a **Session Expired** dialog and asks for the password. That is fine for email accounts. Google, Facebook, and phone users may not have a password at all, so they should be sent back through their own sign-in method.' },
+      { type: 'p', text: 'So this approach gives you quick switching during active use. It does not keep several accounts signed in for days.' },
+
+      { type: 'h2', text: 'If you need switching that lasts' },
+      { type: 'p', text: 'Two options go beyond what AuthSync does today.' },
+      { type: 'p', text: 'Request a new custom token after every successful switch. The one-hour window then starts each time again, but an hour without switching to an account still expires its token.' },
+      { type: 'p', text: 'Create a separate FirebaseApp instance for each account and use `FirebaseAuth.instance` with that app. Each instance keeps its own signed-in session, so switching means choosing which instance to use, with no custom token at all. The cost is that the rest of your app has to use the selected instance instead of `FirebaseAuth.instance`.' },
+
+      { type: 'h2', text: 'Before you ship' },
+      {
+        type: 'list',
+        items: [
+          'Treat a custom token like a password. Keep it in secure storage and never log it.',
+          'Keep the service account key out of the app and out of version control.',
+          'Use HTTPS. Plain HTTP is only for local development.',
+          'Consider `verifyIdToken(idToken, true)` on the server, so revoked sessions are rejected. Without that check, a stolen ID token can be traded for a new session.',
+        ],
+      },
+
+      { type: 'h2', text: 'Key takeaway' },
+      { type: 'p', text: 'A custom token is a short bridge between accounts, not a saved session. Your server signs it only after checking who is asking, and Firebase trusts it because of that signature. Use it for quick switching, save a new one every time the user signs in, and decide early what happens after the hour is up. If your users expect to stay signed in to every account, give each account its own FirebaseApp instance.' },
     ],
   },
 
