@@ -1155,7 +1155,7 @@ return result`,
       'What it takes to keep several Firebase accounts in one Flutter app, and where the custom token approach runs out.',
     tags: ['Flutter', 'Firebase', 'Auth', 'Node.js'],
     excerpt:
-      'Firebase Authentication keeps one signed-in user per app. Custom tokens let you switch without passwords — but they expire after one hour. The full flow, the Node.js token server, and where the approach runs out.',
+      'What it takes to keep several Firebase accounts in one Flutter app, and where the custom token approach runs out.',
     repo: { label: 'AuthSync', url: 'https://github.com/anjumArnab/AuthSync' },
     url: 'https://medium.com/@anjumarnab050/account-switching-like-a-pro-firebase-authentication-firebase-admin-sdk-cloud-functions-ed64b36b4054',
     content: [
@@ -1413,558 +1413,543 @@ await _storageService.setActiveAccount(uid);`,
 
   {
     slug: 'restful-api-integration-in-flutter-ep-01',
-    title: 'Comprehensive Guide to RESTful API Integration in Flutter [Episode 01]',
-    subtitle: null,
-    tags: ['Flutter', 'Dart', 'REST API'],
-    excerpt:
-      'From reading API docs and modeling JSON responses to wiring an API service into the UI — with search, sorting, and lazy loading. The complete first episode of the series.',
-    repo: { label: 'Pseudo-JSON', url: 'https://github.com/anjumArnab/Pseudo-JSON' },
+    title: 'Comprehensive Guide to RESTful API Integration in Flutter',
+    subtitle: 'From HTTP basics to a reusable API client with typed errors.',
+    tags: ['Flutter', 'Dart', 'REST API', 'dio'],
+    excerpt: 'From HTTP basics to a reusable API client with typed errors.',
+    repo: { label: 'AuthSync', url: 'https://github.com/anjumArnab/AuthSync' },
     url: 'https://medium.com/@anjumarnab050/comprehensive-guide-to-restful-api-integration-in-flutter-episode-01-ab625dc5c74b',
     content: [
-      { type: 'h2', text: 'What is an API?' },
-      { type: 'p', text: "APIs (Application Programming Interfaces) play a crucial role in modern software development by allowing different software applications to communicate seamlessly. An API defines how requests and responses should be structured, enabling interaction between systems such as web services, databases, or operating systems. For instance, the Windows API facilitates communication between applications and the OS, while Flutter's `intl` package provides APIs for date formatting and localization. APIs can be categorized into RESTful APIs, SOAP APIs, GraphQL APIs, and WebSocket APIs, each serving different purposes based on their use cases." },
+      { type: 'h2', text: 'TL;DR' },
+      { type: 'p', text: 'API integration is more than calling a URL. A request needs a base URL, headers, and a timeout, and the response can fail in several different ways.' },
+      { type: 'p', text: 'In this guide, we handle all of that in one small class, `ApiClient`, built on dio. Every failure comes out as one type, `ApiException`. A service turns the JSON into Dart models, and the UI only deals with results.' },
+      { type: 'p', text: 'All the code comes from [AuthSync](https://github.com/anjumArnab/AuthSync), a Flutter authentication app with a Node.js backend.' },
 
-      { type: 'h2', text: 'What does API Integration mean?' },
-      { type: 'p', text: 'API integration is the process of connecting an application with external or internal APIs to enable data exchange and extended functionalities without building everything from scratch. This integration is essential for real-time data updates, enhancing user experience, and reducing development time. Common use cases in Flutter include fetching product data from an e-commerce API, user authentication via Firebase, and integrating third-party services like Google Maps or payment gateways.' },
+      { type: 'h2', text: 'What is an API' },
+      { type: 'p', text: 'An API (Application Programming Interface) defines how one piece of software talks to another: what you can ask for, how to ask, and what comes back.' },
+      { type: 'p', text: 'The Windows API lets applications talk to the operating system. Flutter\u2019s intl package offers an API for date formatting. Web services expose APIs over the network, and common styles are REST, SOAP, GraphQL, and WebSocket.' },
 
-      { type: 'h2', text: 'HTTP Protocol' },
-      { type: 'p', text: 'Hypertext Transfer Protocol is the foundation of RESTful (Representational State Transfer) APIs, enabling communication via stateless requests and responses. It is a request-response protocol used by clients (such as web browsers and mobile apps) to communicate with servers. HTTP operates on a stateless model, meaning each request is independent and does not retain session information. The protocol follows a client-server architecture where the client sends requests to a server, which processes them and returns a response. HTTP messages are formatted using request and response headers, which include metadata such as content type, authentication details, and caching policies. The standard port for HTTP is 80, while its secure counterpart, HTTPS (Hypertext Transfer Protocol Secure), operates on port 443, ensuring encrypted communication using SSL/TLS.' },
-      { type: 'p', text: 'One of the key aspects of HTTP is its support for **CRUD (Create, Read, Update, Delete)** operations, which are fundamental actions for managing resources in web applications. These operations map to HTTP methods: **POST** is used to create new resources on the server, often with data sent in the request body; **GET** is used to retrieve existing resources and does not modify data; **PUT** is employed to update existing resources by replacing them with new data; **PATCH** is a variation of **PUT** that applies partial updates; and **DELETE** is used to remove resources from the server. These CRUD operations are crucial in **RESTful API** design, where they help manage resources efficiently.' },
-      { type: 'p', text: 'HTTP also includes response **status codes** that indicate the outcome of a request. Some common status codes include **200 OK (successful request)**, **201 Created (successful resource creation)**, **400 Bad Request (client error due to invalid syntax)**, **401 Unauthorized (authentication required)**, **403 Forbidden (access denied)**, **404 Not Found (resource not available)**, **500 Internal Server Error (server failure)**, and more. Additionally, HTTP supports headers that control request behavior, such as Content-Type (specifying data format like JSON or XML), Authorization (for authentication), and Cache-Control (for optimizing data retrieval).' },
-      { type: 'p', text: 'Modern web applications heavily rely on HTTP for data exchange, particularly when interacting with RESTful APIs. These APIs follow REST principles and use HTTP methods to perform CRUD operations on resources, usually formatted in JSON or XML.' },
+      { type: 'h2', text: 'What API integration means' },
+      { type: 'p', text: 'API integration is connecting your app to an API so it can exchange data and use features you don\u2019t have to build yourself. Typical examples in Flutter are loading products from a store backend, signing users in through Firebase, and adding maps or payments.' },
 
-      { type: 'h3', text: 'HTTP Request' },
-      { type: 'p', text: 'A client (like a web browser or a mobile app) makes a GET request to retrieve a list of products sorted by title in ascending order.' },
+      { type: 'h2', text: 'HTTP in practice' },
+      { type: 'p', text: 'RESTful APIs are built on HTTP (Hypertext Transfer Protocol). A client sends a request; a server sends back a response.' },
+      { type: 'p', text: 'HTTP is stateless. Each request stands on its own, so anything the server needs to know, such as who you are, travels with every request.' },
+      { type: 'p', text: 'HTTP uses port 80. HTTPS, the encrypted version using TLS, uses port 443.' },
+      { type: 'p', text: 'The methods map to the usual CRUD operations:' },
+      {
+        type: 'list',
+        items: [
+          '**POST** creates a resource, with the data in the request body.',
+          '**GET** reads a resource without changing it.',
+          '**PUT** replaces a resource.',
+          '**PATCH** updates part of a resource.',
+          '**DELETE** removes a resource.',
+        ],
+      },
+      { type: 'p', text: 'Status codes tell you how it went:' },
+      {
+        type: 'list',
+        items: [
+          '**200 OK** and **201 Created** mean success.',
+          '**400 Bad Request** means the request was invalid.',
+          '**401 Unauthorized** means the server doesn\u2019t know who you are.',
+          '**403 Forbidden** means it knows, and you are not allowed.',
+          '**404 Not Found** means there is nothing at that address.',
+          '**429 Too Many Requests** means you hit a rate limit.',
+          '**500 Internal Server Error** means the server failed.',
+        ],
+      },
+      { type: 'p', text: 'Headers carry extra information. Content-Type describes the data format, Authorization carries credentials, and Cache-Control guides caching.' },
+
+      { type: 'h3', text: 'A request and its response' },
+      { type: 'p', text: 'AuthSync asks its server for a Firebase custom token, which the app later uses to switch accounts. The request looks like this:' },
       {
         type: 'code',
         lang: 'http',
-        code: `GET /products?sortBy=title&order=asc HTTP/1.1
-Host: dummyjson.com
-User-Agent: PostmanRuntime/7.29.2
-Accept: application/json
-Connection: keep-alive`,
-      },
-      { type: 'h3', text: 'HTTP Response' },
-      { type: 'p', text: 'The server processes the request and returns a response in JSON format:' },
-      {
-        type: 'code',
-        lang: 'json',
-        code: `HTTP/1.1 200 OK
+        code: `POST /api/generateCustomToken HTTP/1.1
+Host: localhost:3000
+Authorization: Bearer <Firebase ID token>
 Content-Type: application/json
-Content-Length: 512
-Connection: keep-alive
-{
-  "products": [
-    {
-      "id": 1,
-      "title": "Apple MacBook Pro",
-      "description": "MacBook Pro 2022 model with M1 chip",
-      "price": 1299,
-      "category": "laptops",
-      "brand": "Apple"
+
+{"uid": "abc123"}`,
+      },
+      { type: 'p', text: 'And the server answers:' },
+      {
+        type: 'code',
+        lang: 'http',
+        code: `HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+
+{"success": true, "customToken": "<token>", "expiresIn": "1h"}`,
+      },
+      { type: 'p', text: 'The method is POST because we send data in the body. The Authorization header proves who is asking. The 200 status says it worked, and the JSON body carries the result.' },
+
+      { type: 'h3', text: 'Step 1, understand the API' },
+      { type: 'p', text: 'Before writing code, read the documentation and note the base URL, endpoints, methods, parameters, authentication, and error format.' },
+      { type: 'p', text: 'Our server has three endpoints:' },
+      {
+        type: 'list',
+        items: [
+          '`GET /health` checks that the server is running. No authentication.',
+          '`POST /api/generateCustomToken` creates a custom token for your own account.',
+          '`GET /api/userProfile/:uid` returns your user profile.',
+        ],
+      },
+      { type: 'p', text: 'Both `/api` routes need a Firebase ID token, and errors come back in one shape:' },
+      {
+        type: 'quote',
+        text: '{"error": "Unauthorized", "message": "Invalid or expired token"}',
+      },
+      { type: 'p', text: 'Keep these details in one file, so no URL is typed twice:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `class ApiConstants {
+  ApiConstants._();
+
+  /// Override at build time: \`--dart-define=API_BASE_URL=https://example.com\`
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+  static String get baseUrl {
+    if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:3000';
+    }
+    return 'http://localhost:3000';
+  }
+
+  static const String healthPath = '/health';
+  static const String generateCustomTokenPath = '/api/generateCustomToken';
+  static String userProfilePath(String uid) =>
+      '/api/userProfile/\${Uri.encodeComponent(uid)}';
+
+  static const Duration requestTimeout = Duration(seconds: 30);
+}`,
+      },
+      { type: 'p', text: 'Why 10.0.2.2? Inside the Android emulator, localhost means the emulator itself. 10.0.2.2 reaches your computer. Uri.encodeComponent keeps a value from breaking the path.' },
+
+      { type: 'h3', text: 'Step 2, create the data models' },
+      { type: 'p', text: 'A data model describes the JSON response as a Dart class. You get type safety, and the rest of the app never digs through maps.' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `class CustomTokenResponse {
+  final bool success;
+  final String? customToken;
+  final String? error;
+  final String? message;
+
+  CustomTokenResponse({
+    required this.success,
+    this.customToken,
+    this.error,
+    this.message,
+  });
+
+  factory CustomTokenResponse.fromJson(Map<String, dynamic> json) {
+    return CustomTokenResponse(
+      success: json['success'] ?? false,
+      customToken: json['customToken'],
+      error: json['error'],
+      message: json['message'],
+    );
+  }
+}`,
+      },
+      { type: 'p', text: 'One class covers success and failure, so the optional fields are nullable. success falls back to false, so a response without it is never treated as a success.' },
+      { type: 'p', text: 'If the JSON contains nested objects, give each one its own class. If you send an object in a request, add a toJson method as well.' },
+
+      { type: 'h3', text: 'Step 3, give errors a type' },
+      { type: 'p', text: 'A request can time out, find no connection, be rejected, or return something that isn\u2019t JSON. If a service returns null for all of these, the UI cannot tell them apart.' },
+      { type: 'p', text: 'So we describe each failure:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `enum ApiErrorType {
+  timeout,
+  noConnection,
+  unauthorized,
+  forbidden,
+  badStatus,
+  parse,
+  unknown,
+}
+
+class ApiException implements Exception {
+  final ApiErrorType type;
+  final String message;
+  final int? statusCode;
+
+  /// Short error code from the server body (e.g. \`Unauthorized\`), if any.
+  final String? error;
+
+  const ApiException(
+    this.type,
+    this.message, {
+    this.statusCode,
+    this.error,
+  });
+
+  @override
+  String toString() => 'ApiException($type, $statusCode): $message';
+}`,
+      },
+      { type: 'p', text: 'type is for your code to make decisions. message, statusCode, and error keep the details for the user and the logs.' },
+
+      { type: 'h3', text: 'Step 4, build the API client' },
+      { type: 'p', text: '`ApiClient` is the only class that knows we use dio. It sets the shared options once:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `class ApiClient {
+  final Dio _dio;
+
+  ApiClient({
+    required String baseUrl,
+    Duration timeout = ApiConstants.requestTimeout,
+    Map<String, String> defaultHeaders = const {
+      'Content-Type': 'application/json',
     },
-    {
-      "id": 2,
-      "title": "Asus ROG Laptop",
-      "description": "Gaming laptop with high performance",
-      "price": 1599,
-      "category": "laptops",
-      "brand": "Asus"
-    }
-  ],
-  "total": 100,
-  "skip": 0,
-  "limit": 10
-}`,
+    Dio? dio,
+  }) : _dio = dio ?? Dio() {
+    _dio.options
+      ..baseUrl = baseUrl
+      ..connectTimeout = timeout
+      ..receiveTimeout = timeout
+      ..headers.addAll(defaultHeaders)
+      // Read the raw body so JSON parsing and empty bodies behave the same
+      // for every response.
+      ..responseType = ResponseType.plain;
+  }`,
       },
-      { type: 'h3', text: 'Explanation' },
-      {
-        type: 'list',
-        items: [
-          'The request is made using the **GET** method to fetch sorted product data.',
-          'The query parameters `sortBy=title&order=asc` tell the server to sort products by title in ascending order.',
-          'The response includes a status code 200 OK, indicating a successful request.',
-          {
-            text: 'The response body contains a JSON object with:',
-            sub: [
-              '**products:** An array of products with details like id, title, description, price, etc.',
-              '**total:** The total number of products available.',
-              '**skip and limit:** Indicating pagination settings.',
-            ],
-          },
-        ],
-      },
-
-      { type: 'h2', text: '1.0 Understanding API Documentation and Endpoints' },
-      { type: 'p', text: 'Before implementing an API, it is important to read its documentation and understand its structure. Key elements include the base URL, available endpoints, request methods (GET, POST, PUT, DELETE), required parameters, and authentication mechanisms. For this guide, we will use the [DummyJSON](https://dummyjson.com/) API, which provides endpoints such as:' },
-      {
-        type: 'list',
-        items: [
-          'Get all products: https://dummyjson.com/products',
-          'Get a single product: https://dummyjson.com/products/1',
-          'Search products: https://dummyjson.com/products/search?q=phone',
-          'Sort products: https://dummyjson.com/products?sortBy=title&order=asc',
-        ],
-      },
-
-      { type: 'h2', text: '1.1 Creating a Data Model as per JSON Response' },
-      { type: 'p', text: 'The first step in API integration is creating a data model that represents the JSON response structure. This ensures type safety, better code organization, and efficient data handling. If the API response contains nested objects, separate classes should be created for modularity. A well-structured data model makes it easier to manage API responses and avoid runtime errors.' },
-      { type: 'p', text: 'To create a data model from the given JSON in Flutter using Dart, start by analyzing the structure of the JSON data. Identify the main entity, which in this case is a Product, and its attributes, including primitive types like id, title, price, and stock, as well as complex nested objects like dimensions, meta, and reviews. Once the structure is clear, create a Dart class named Product with properties corresponding to the JSON keys. Next, define a constructor with named parameters, ensuring that required fields are explicitly marked with the required keyword. To facilitate JSON conversion, implement a fromJson factory method that takes a `Map<String, dynamic>` and maps it to the respective class properties, handling nested objects by parsing them separately into their corresponding model classes, such as Review, Meta, and Dimensions. Similarly, create a toJson method that converts a Dart object back to a JSON map (for POST, PUT, and PATCH requests), ensuring all data can be serialized correctly. Finally, test the model by decoding a sample JSON string into a Dart object using `json.decode()`, and then encode it back to JSON using `json.encode()`, verifying that the structure remains intact. This approach ensures a well-structured and easily maintainable data model for handling API responses in Flutter applications.' },
+      { type: 'p', text: 'The optional dio parameter looks small, but it is what makes the class testable.' },
+      { type: 'p', text: 'Each request method takes a path, and optionally a token, query parameters, and extra headers:' },
       {
         type: 'code',
         lang: 'dart',
-        code: `class Product {
-  final int id;
-  final String title;
-  final String description;
-...
-  final Dimensions dimensions;
-...
-
-  Product({
-    required this.id,
-    required this.title,
-    required this.description,
-...
-    required this.dimensions,
-...
-  });
-
-// converting JSON object to Product model object
-  factory Product.fromJson(Map<String, dynamic> json) {
-    var tagsList = List<String>.from(json['tags']);
-    var reviewsList = (json['reviews'] as List)
-        .map((review) => Review.fromJson(review))
-        .toList();
-    var dimensions = Dimensions.fromJson(json['dimensions']);
-    var meta = Meta.fromJson(json['meta']);
-    var imagesList = List<String>.from(json['images']);
-
-    return Product(
-      id: json['id'] ?? '',
-      title: json['title'] ?? '',
-      description: json['description'] ?? '',
-..
-      dimensions: dimensions,
-...
+        code: `  Future<dynamic> get(
+    String path, {
+    String? bearerToken,
+    Map<String, dynamic>? queryParameters,
+    Map<String, String>? headers,
+  }) {
+    return _send(
+      () => _dio.get<String>(
+        path,
+        queryParameters: queryParameters,
+        options: _options(bearerToken, headers),
+      ),
     );
   }
-}
-...
 
-class Dimensions {
-  final double width;
-  final double height;
-  final double depth;
-
-  Dimensions({
-    required this.width,
-    required this.height,
-    required this.depth,
-  });
-
-  factory Dimensions.fromJson(Map<String, dynamic> json) {
-    return Dimensions(
-      width: json['width'] ?? '',
-      height: json['height'] ?? '',
-      depth: json['depth'] ?? '',
+  Future<dynamic> post(
+    String path, {
+    Object? body,
+    String? bearerToken,
+    Map<String, dynamic>? queryParameters,
+    Map<String, String>? headers,
+  }) {
+    return _send(
+      () => _dio.post<String>(
+        path,
+        data: body,
+        queryParameters: queryParameters,
+        options: _options(bearerToken, headers),
+      ),
     );
   }
-}
 
-...
-
-class ProductList {
-  final List<Product> products;
-  final int total;
-  final int skip;
-  final int limit;
-
-  ProductList({
-    required this.products,
-    required this.total,
-    required this.skip,
-    required this.limit,
-  });
-
-  factory ProductList.fromJson(Map<String, dynamic> json) {
-    var productList = (json['products'] as List)
-        .map((product) => Product.fromJson(product))
-        .toList();
-    return ProductList(
-      products: productList,
-      total: json['total'] ?? '',
-      skip: json['skip'] ?? '',
-      limit: json['limit'] ?? '',
-    );
-  }
-}`,
+  Options _options(String? bearerToken, Map<String, String>? extra) {
+    return Options(
+      headers: {
+        if (bearerToken != null) 'Authorization': 'Bearer $bearerToken',
+        ...?extra,
       },
-
-      { type: 'h2', text: '1.2 Setting Up API Service' },
-      { type: 'p', text: 'Once the data model is established, an API service file (e.g., `api_service.dart`) is created to manage network requests. This service defines the base URL, endpoints, HTTP methods, and exception handling. Using packages like `http` or `dio`, API calls are made asynchronously with Future and async-await to fetch data efficiently. Proper error handling is essential to manage scenarios like network failures, incorrect responses, and API downtime.' },
+    );
+  }`,
+      },
+      { type: 'p', text: 'Pass values through queryParameters instead of building the URL by hand, and dio encodes them for you. AuthSync only needs GET and POST. PUT, PATCH, and DELETE follow the same pattern.' },
+      { type: 'p', text: 'Both methods go through `_send`, so sending, error handling, and JSON decoding live in one place:' },
       {
         type: 'code',
         lang: 'dart',
-        code: `Future<List<Product>?> getProductInfo() async {
-  try {
-    // Parse the API URL
-    final url = Uri.parse('https://dummyjson.com/products');
-
-    // Send a GET request to fetch product data from the API
-    final response = await http.get(url);
-
-    // Check if the response status code is 200 (successful)
-    if (response.statusCode == 200) {
-      // Decode the response body (JSON format) into a Dart object
-      var data = jsonDecode(response.body);
-
-      // Ensure the 'products' key exists in the response data
-      if (data != null && data['products'] != null) {
-        // Extract the list of products from the response
-        var productsData = data['products'];
-
-        // Convert the extracted data into a list of Product objects using the fromJson method
-        return List<Product>.from(productsData.map((product) => Product.fromJson(product)));
-      } else {
-        // Return null if 'products' key is missing in the response
-        return null;
-      }
-    } else {
-      // Return null if the HTTP response status is not successful
-      return null;
-    }
-  } catch (e) {
-    // Catch and handle any exceptions that occur (e.g., network failure, invalid JSON)
-    return null;
-  }
-}
-
-Future<List<Product>?> getSearchProduct(String keyword) async {
-  try {
-    // Construct the API URL with the search query parameter
-    final url = Uri.parse('https://dummyjson.com/products/search?q=$keyword');
-
-    // Send a GET request to fetch products matching the search keyword
-    final response = await http.get(url);
-
-    // Check if the response status code is 200 (successful)
-    if (response.statusCode == 200) {
-      // Decode the response body (JSON format) into a Dart object
-      var data = jsonDecode(response.body);
-
-      // Ensure the 'products' key exists in the response data
-      if (data != null && data['products'] != null) {
-        // Extract the list of products from the response
-        var productsData = data['products'];
-
-        // Convert the extracted data into a list of Product objects using the fromJson method
-        return List<Product>.from(productsData.map((product) => Product.fromJson(product)));
-      } else {
-        // Return null if 'products' key is missing in the response
-        return null;
-      }
-    } else {
-      // Return null if the HTTP response status is not successful
-      return null;
-    }
-  } catch (e) {
-    // Catch and handle any exceptions that occur (e.g., network failure, invalid JSON)
-    return null;
-  }
-}
-
-Future<List<Product>?> getSortProducts(String sortBy, String order) async {
-  try {
-    // Construct the API URL with sorting parameters
-    final url = Uri.parse('https://dummyjson.com/products?sortBy=$sortBy&order=$order');
-
-    // Send a GET request to fetch sorted product data from the API
-    final response = await http.get(url);
-
-    // Check if the response status code is 200 (successful)
-    if (response.statusCode == 200) {
-      // Decode the response body (JSON format) into a Dart object
-      var data = jsonDecode(response.body);
-
-      // Ensure the 'products' key exists in the response data
-      if (data != null && data['products'] != null) {
-        // Extract the list of products from the response
-        var productsData = data['products'];
-
-        // Convert the extracted data into a list of Product objects using the fromJson method
-        return List<Product>.from(productsData.map((product) => Product.fromJson(product)));
-      } else {
-        // Return null if 'products' key is missing in the response
-        return null;
-      }
-    } else {
-      // Return null if the HTTP response status is not successful
-      return null;
-    }
-  } catch (e) {
-    // Catch and handle any exceptions that occur (e.g., network failure, invalid JSON)
-    return null;
-  }
-}`,
-      },
-
-      { type: 'h2', text: '1.3 Integrating API with UI' },
-      { type: 'p', text: 'Integrating the API with the UI involves retrieving data from the API service and displaying it using widgets like FutureBuilder or StreamBuilder. It is essential to handle loading states, errors, and implement pagination for a better user experience. UI components should be designed to ensure smooth user interactions, including search functionalities, filters, and sorting options. Implementing a clean and responsive UI ensures that API data is presented effectively.' },
-      {
-        type: 'code',
-        lang: 'dart',
-        code: `class _HomePageState extends State<HomePage> {
-  // Future variable to hold the fetched product list
-  late Future<List<Product>?> _productsFuture;
-
-  // Controller to manage search input
-  TextEditingController searchController = TextEditingController();
-
-  // Variables to store selected sorting criteria
-  String _selectedSortBy = 'price'; // Default sorting by price
-  String _selectedOrder = 'asc'; // Default order is ascending
-
-  @override
-  void initState() {
-    super.initState();
-    // Fetch product data when the page initializes
-    _productsFuture = fetchProductInfo();
-  }
-
-  // Function to fetch product information from API
-  Future<List<Product>?> fetchProductInfo() async {
+        code: `  Future<dynamic> _send(Future<Response<String>> Function() request) async {
+    final Response<String> response;
     try {
-      // Call the API function to get product data
-      final products = await getProductInfo();
-      return products;
+      response = await request();
+    } on DioException catch (e) {
+      throw _mapException(e);
     } catch (e) {
-      // Return null in case of an error
-      return null;
+      throw ApiException(ApiErrorType.unknown, e.toString());
     }
-  }
 
-  // Function to search products based on user input
-  Future<void> searchProducts(String keyword) async {
-    setState(() {
-      // Update the future variable with searched product data
-      _productsFuture = getSearchProduct(keyword);
-    });
-  }
-
-  // Function to update sorting criteria and refresh product list
-  void updateSorting(String sortBy, String order) {
-    setState(() {
-      // Update sorting options
-      _selectedSortBy = sortBy;
-      _selectedOrder = order;
-      // Fetch sorted product data from API
-      _productsFuture = getSortProducts(_selectedSortBy, _selectedOrder);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        // App bar title
-        title: Text("Welcome Emily"),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: TextField(
-              // Assign search text controller
-              controller: searchController,
-              onChanged: (value) {
-                if (value.isNotEmpty) {
-                  // If search field is not empty, search for products
-                  searchProducts(value);
-                } else {
-                  setState(() {
-                    // Reset product list when search field is cleared
-                    _productsFuture = fetchProductInfo();
-                  });
-                }
-              },
-            ),
-          ),
-
-          // Expanded widget to allow the product list to take up remaining space
-          Expanded(
-            child: FutureBuilder<List<Product>?>(
-              // Use FutureBuilder to handle asynchronous data fetching
-              future: _productsFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  // Show a loading indicator while waiting for data
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  // Show an error message if data fetching fails
-                  return Center(child: Text('Error: \${snapshot.error}'));
-                }
-                if (snapshot.data == null || snapshot.data!.isEmpty) {
-                  // Show a message if no products are found
-                  return const Center(child: Text('No products found'));
-                }
-                return Padding(
-                  child: GridView.builder(
-                    // Display products in a grid format
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      // Define grid properties (e.g., number of columns)
-                    ),
-                    itemCount: snapshot.data!.length,
-                    itemBuilder: (context, index) {
-                      final product = snapshot.data![index];
-                      return Transform.scale(
-                        child: ProductCard(
-                          imageUrl: product.images[0],  // Assign the first image URL from the product's image list
-                          title: product.title,  // Set the product title
-                          category: product.category,  // Assign the product's category
-                          price: product.price,  // Set the product's price
-                          discountPercentage: product.discountPercentage,  // Assign the discount percentage for the product
-                          brand: product.brand,  // Set the brand name of the product
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-
-      floatingActionButton: FloatingActionButton.small(
-        onSelected: (String value) {
-          if (value == 'asc' || value == 'desc') {
-            // If user selects ascending/descending order, update order
-            updateSorting(_selectedSortBy, value);
-          } else {
-            // Otherwise, update sorting field
-            updateSorting(value, _selectedOrder);
-          }
-        },
-        itemBuilder: (context) => [
-          _buildPopupMenuItem('price', 'Price'), // Sorting option: Price
-          ...
-          _buildPopupMenuItem('asc', 'Ascending Order'), // Order option: Ascending
-          ...
-        ],
-      ),
-    );
-  }
-
-  // Function to create a popup menu item
-  PopupMenuItem<String> _buildPopupMenuItem(String value, String text) {
-    return PopupMenuItem(
-      value: value,
-      child: Text(
-        text, // Display menu item text
-      ),
-    );
-  }
-}`,
+    final body = response.data;
+    if (body == null || body.isEmpty) return null;
+    try {
+      return jsonDecode(body);
+    } on FormatException catch (e) {
+      throw ApiException(ApiErrorType.parse, e.message);
+    }
+  }`,
       },
-      { type: 'p', text: "**Note:** `initState()` is commonly used for API calls in Flutter because it ensures that the data is fetched as soon as the widget is created before the UI is displayed. Since `initState()` is called only once during a widget's lifecycle, it prevents unnecessary API calls that might occur if the call is placed inside `build()`, which runs multiple times. Fetching API data in `initState()` ensures that the necessary data is available before the UI is built, preventing empty or incorrect UI states. Additionally, placing API calls inside `build()` would trigger repeated network requests every time the widget rebuilds, leading to performance issues and unnecessary data fetching." },
+      { type: 'p', text: 'An empty body becomes null. A body that isn\u2019t valid JSON becomes a parse error.' },
 
-      { type: 'h2', text: 'Best Practices for API Integration' },
-      { type: 'p', text: 'To enhance API efficiency, best practices should be followed. Using environment variables to store API keys prevents security risks. Caching API responses using `shared_preferences` or `hive` helps reduce redundant API calls. Optimizing network requests using `dio` can improve request handling and response time. Implementing rate limiting and retry mechanisms ensures that the app does not overwhelm the API with frequent requests. Following clean architecture by separating API logic, UI, and business logic (using Provider, Riverpod, or Bloc) makes the app more maintainable.' },
-      { type: 'p', text: '**Lazy loading** is an efficient technique for API integration in Flutter, allowing data to be fetched gradually instead of loading everything at once. This approach improves performance and reduces memory usage, especially when dealing with large datasets. Initially, a limited number of items are loaded when the widget first appears. A `ScrollController` is then used to detect when the user scrolls near the bottom of the list, triggering an API call to fetch additional data. The newly retrieved data is appended to the existing list, and the UI is updated dynamically. To prevent multiple simultaneous requests, an isLoading flag is used to manage the state efficiently. By implementing lazy loading with pagination, Flutter apps can ensure smooth scrolling, reduced API load, and an optimized user experience.' },
+      { type: 'h2', text: 'Turning dio errors into API exceptions' },
+      { type: 'p', text: 'dio reports failures as `DioException`. We translate each kind:' },
       {
         type: 'code',
         lang: 'dart',
-        code: `class _LazyLoadingGridExampleState extends State<LazyLoadingGridExample> {
-  List<dynamic> products = []; // List to store fetched product data.
-  int page = 1; // Page number for pagination.
-  bool isLoading = false; // Flag to track loading state.
-  final ScrollController _scrollController = ScrollController(); // ScrollController to detect scrolling.
-
-  @override
-  void initState() {
-    super.initState();
-    fetchData(); // Fetch initial data when the widget is created.
-    _scrollController.addListener(_onScroll); // Detect scrolling.
-  }
-
-  Future<void> fetchData() async {
-    if (isLoading) return; // Prevent multiple API calls.
-    setState(() => isLoading = true); // Set loading to true.
-
-    int skip = (page - 1) * 10; // Calculate the correct \`skip\` value.
-
-    final response = await http.get(
-      Uri.parse("https://dummyjson.com/products?limit=10&skip=$skip&select=title,price")
-    ); // Fetch paginated data.
-
-    if (response.statusCode == 200) {
-      final Map<String, dynamic> data = jsonDecode(response.body); // Decode JSON response.
-      setState(() {
-        products.addAll(data['products']); // Append new products to the list.
-        page++; // Increment page number for the next fetch.
-        isLoading = false; // Set loading to false.
-      });
+        code: `  ApiException _mapException(DioException e) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.transformTimeout:
+        return const ApiException(ApiErrorType.timeout, 'Request timed out');
+      case DioExceptionType.badResponse:
+        return _statusException(e.response!);
+      case DioExceptionType.cancel:
+      case DioExceptionType.badCertificate:
+        return ApiException(ApiErrorType.unknown, e.message ?? e.type.name);
+      case DioExceptionType.connectionError:
+      case DioExceptionType.unknown:
+        return ApiException(
+          ApiErrorType.noConnection,
+          e.message ?? e.error?.toString() ?? 'No connection',
+        );
     }
-  }
-
-  void _onScroll() {
-    // Check if the user has scrolled near the bottom and data isn't already loading.
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 100 && !isLoading) {
-      fetchData(); // Fetch next batch of products.
+  }`,
+      },
+      { type: 'p', text: 'When the server answers with an error status, we also read its error body:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `  ApiException _statusException(Response<dynamic> response) {
+    String? error;
+    String? message;
+    try {
+      final data = response.data;
+      final body = data is String ? jsonDecode(data) : data;
+      if (body is Map) {
+        error = body['error']?.toString();
+        message = body['message']?.toString();
+      }
+    } catch (_) {
+      // Non-JSON error body; fall back to defaults.
     }
+
+    final code = response.statusCode;
+    final type = switch (code) {
+      401 => ApiErrorType.unauthorized,
+      403 => ApiErrorType.forbidden,
+      _ => ApiErrorType.badStatus,
+    };
+    return ApiException(
+      type,
+      message ?? 'Unexpected status code',
+      statusCode: code,
+      error: error,
+    );
   }
 
-  @override
-  void dispose() {
-    _scrollController.dispose(); // Dispose of ScrollController to avoid memory leaks.
-    super.dispose();
-  }
+  void dispose() => _dio.close();
+}`,
+      },
+      { type: 'p', text: 'The try block matters. Not every error response is JSON, and a broken error body should not hide the real status code.' },
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text("Lazy Loading Products Grid")), // App title.
-      body: GridView.builder(
-        controller: _scrollController, // Assign ScrollController.
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          // Define grid properties (e.g., number of columns)
-        ),
-        padding: EdgeInsets.all(10), // Add padding around the grid.
-        itemCount: products.length + 1, // Extra item for the loading indicator.
-        itemBuilder: (context, index) {
-          if (index < products.length) { // Check if index is within the data list.
-            return Card(
-              elevation: 3, // Slight elevation for shadow effect.
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), // Rounded corners.
-              child: Padding(
-                padding: EdgeInsets.all(8),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(products[index]['title']), // Display product title.
-                    SizedBox(height: 5),
-                    Text("\\$\${products[index]['price']}"), // Display product price.
-                  ],
-                ),
-              ),
-            );
-          } else {
-            return isLoading ? Center(child: CircularProgressIndicator()) : SizedBox.shrink();
-            // Show a loading indicator if data is being fetched, otherwise an empty space.
-          }
-        },
-      ),
+      { type: 'h3', text: 'Step 5, write the API service' },
+      { type: 'p', text: 'A service holds the calls for one feature. It uses `ApiClient` and returns models.' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Future<CustomTokenResponse> generateCustomToken(String uid) async {
+  try {
+    final idToken = await _freshIdToken();
+    if (idToken == null) {
+      return CustomTokenResponse(
+        success: false,
+        error: 'Unauthorized',
+        message: 'User not authenticated',
+      );
+    }
+
+    final data = await _api.post(
+      ApiConstants.generateCustomTokenPath,
+      body: {'uid': uid},
+      bearerToken: idToken,
+    );
+    return CustomTokenResponse.fromJson(data as Map<String, dynamic>);
+  } on ApiException catch (e) {
+    return CustomTokenResponse(
+      success: false,
+      error: e.error ?? _errorLabel(e),
+      message: e.message,
+    );
+  } catch (e) {
+    return CustomTokenResponse(
+      success: false,
+      error: 'NetworkError',
+      message: 'Network error: \${e.toString()}',
     );
   }
 }`,
       },
+      { type: 'p', text: '`_freshIdToken` asks Firebase for a new ID token before the call. The service never throws: callers get a response object and check success.' },
+      { type: 'p', text: 'A GET request follows the same pattern:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `final data = await _api.get(
+  ApiConstants.userProfilePath(uid),
+  bearerToken: idToken,
+);
+return UserProfileResponse.fromJson(data as Map<String, dynamic>);`,
+      },
 
-      { type: 'h2', text: 'Common Issues and Troubleshooting' },
-      { type: 'p', text: 'API integration comes with challenges such as incorrect API endpoints, network failures, and JSON parsing errors. If an API request fails, it could be due to an incorrect endpoint, authentication issues, or network connectivity problems. A CORS (Cross-Origin Resource Sharing) policy error might indicate API server restrictions, requiring CORS settings to be enabled. Slow API responses can be optimized by implementing pagination and caching techniques. Proper debugging and logging mechanisms should be used to track and fix API-related issues efficiently.' },
-      { type: 'p', text: 'GitHub repo for this project: [anjumArnab/Pseudo-JSON](https://github.com/anjumArnab/Pseudo-JSON)' },
-      { type: 'p', text: 'Happy Coding!' },
+      { type: 'h3', text: 'Step 6, wire it together' },
+      { type: 'p', text: 'We create each object once with get_it and pass it to whoever needs it:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `sl.registerLazySingleton<ApiClient>(
+  () => ApiClient(baseUrl: ApiConstants.baseUrl));
+
+sl.registerLazySingleton<CustomTokenService>(
+  () => CustomTokenService(apiClient: sl<ApiClient>()));`,
+      },
+
+      { type: 'h3', text: 'Step 7, connect it to the UI' },
+      { type: 'p', text: 'The UI never calls the API directly. In AuthSync, the path looks like this:' },
+      {
+        type: 'quote',
+        text: 'Page -> Provider -> AuthService -> MultiAccountManager\n-> CustomTokenService -> ApiClient -> Server',
+      },
+      { type: 'p', text: 'The manager checks the service response and turns a failure into a result the app understands:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `final tokenResponse = await _tokenService.generateCustomToken(uid);
+if (!tokenResponse.success || tokenResponse.customToken == null) {
+  return AccountSwitchResponse(
+    result: AccountSwitchResult.networkError,
+    message: 'Failed to refresh token: \${tokenResponse.message}',
+  );
+}`,
+      },
+      { type: 'p', text: 'The provider holds the loading state while the work runs:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Future<ActionResult?> signInWithEmail(String email, String password) async {
+  _isLoading = true;
+  notify();
+  try {
+    final credential = await _authService.signInWithEmail(
+      email: email,
+      password: password,
+    );
+    return _welcome(credential);
+  } catch (e) {
+    return ActionResult.fromError(e);
+  } finally {
+    _isLoading = false;
+    notify();
+  }
+}`,
+      },
+      { type: 'p', text: 'The finally block clears the loading state whether the call succeeds or fails. notify is a safe version of notifyListeners that does nothing after the screen is closed.' },
+      { type: 'p', text: 'The page only reads that state and shows the result:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `final isLoading = context.watch<SignInProvider>().isLoading;
+
+GradientButton(
+  label: isLoading ? 'Signing In...' : 'Sign In',
+  isEnabled: !isLoading,
+  onTap: isLoading ? null : _signIn,
+)`,
+      },
+      { type: 'p', text: 'Disabling the button while loading stops a double tap from sending the request twice.' },
+
+      { type: 'h2', text: 'Testing without a server' },
+      { type: 'p', text: 'Because `ApiClient` accepts a Dio instance, a test can replace the network with a fake adapter:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `class FakeAdapter implements HttpClientAdapter {
+  final Future<ResponseBody> Function(RequestOptions options) handler;
+
+  FakeAdapter(this.handler);
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) => handler(options);
+
+  @override
+  void close({bool force = false}) {}
+}`,
+      },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `ApiClient clientFor(Future<ResponseBody> Function(RequestOptions) handler) {
+  final dio = Dio()..httpClientAdapter = FakeAdapter(handler);
+  return ApiClient(baseUrl: 'http://test', dio: dio);
+}`,
+      },
+      { type: 'p', text: 'Now every error path is easy to check:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `test('invalid JSON maps to parse error', () async {
+  final api = clientFor((_) async => respond('not json', 200));
+  expect(
+    api.get('/x'),
+    throwsA(isA<ApiException>()
+        .having((e) => e.type, 'type', ApiErrorType.parse)),
+  );
+});`,
+      },
+      { type: 'p', text: 'respond is a small helper that builds a ResponseBody from a string and a status code.' },
+
+      { type: 'h2', text: 'Best practices' },
+      {
+        type: 'list',
+        items: [
+          'Keep the base URL configurable. We pass it with `--dart-define` at build time.',
+          'Never put real secrets in the app. Values built into an app can be extracted, so secret keys belong on the server.',
+          'Use HTTPS in production.',
+          'Always set a timeout.',
+          'Never log tokens.',
+          'Separate the API client, services, state, and UI.',
+          'Cache responses that rarely change, with a package such as shared_preferences or hive.',
+          'Retry only requests that are safe to repeat, and wait longer between attempts.',
+          'Load large lists page by page.',
+        ],
+      },
+
+      { type: 'h2', text: 'Common issues and troubleshooting' },
+      {
+        type: 'list',
+        items: [
+          'Connection fails on the Android emulator: use 10.0.2.2 instead of localhost.',
+          'Connection fails on a real phone: pass your computer\u2019s network address with `--dart-define=API_BASE_URL`.',
+          '401 Unauthorized: the token is missing, expired, or from a different project.',
+          '403 Forbidden: you are signed in, but asking for something that belongs to someone else.',
+          '404 Not Found: check the path.',
+          '429 Too Many Requests: our server allows 100 /api requests per 15 minutes per IP.',
+          'CORS error on Flutter web: the server has to allow your web app\u2019s origin.',
+          'Parse errors: print the response body and compare it with your model. A server error page in HTML is a common cause.',
+        ],
+      },
+
+      { type: 'h2', text: 'Key takeaway' },
+      { type: 'p', text: 'Put the messy parts of networking in one place. Let `ApiClient` handle requests and turn every failure into an `ApiException`, let services turn JSON into models, and let the UI show loading, success, or error. When something changes, you will know exactly which file to open.' },
     ],
   },
 ]
