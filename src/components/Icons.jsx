@@ -86,3 +86,11 @@ export const CloseIcon = (p) => (
     <path d="M18 6 6 18" />
   </svg>
 )
+
+export const DownloadIcon = (p) => (
+  <svg {...base} {...p}>
+    <path d="M12 4v11" />
+    <path d="m7 11 5 5 5-5" />
+    <path d="M4 20h16" />
+  </svg>
+)
