@@ -1,5 +1,5 @@
 import { profile, links, skills } from '../data/portfolio'
-import { MailIcon, GitHubIcon, PinIcon } from './Icons'
+import { MailIcon, GitHubIcon, PinIcon, DownloadIcon } from './Icons'
 import RollingSkill from './RollingSkill'
 import meImg from '../assets/Me.jpg'
 import './Hero.css'
@@ -37,6 +37,9 @@ export default function Hero() {
             </a>
             <a className="btn btn-ghost" href={links.github} target="_blank" rel="noreferrer">
               <GitHubIcon width={16} height={16} /> View GitHub
+            </a>
+            <a className="btn btn-ghost" href={links.resume} target="_blank" rel="noreferrer">
+              <DownloadIcon width={16} height={16} /> Download resume
             </a>
           </div>
         </div>
