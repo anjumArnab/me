@@ -71,7 +71,7 @@ export const PackageIcon = (p) => (
 // own wordmark (M + e subpaths), placed to match their apple-touch-icon.
 export const MediumIcon = (p) => (
   <svg {...base} {...p} viewBox="0 0 64 64" fill="none" stroke="none">
-    <rect width="64" height="64" rx="12" fill="#000" />
+    <rect width="64" height="64" rx="8" fill="#000" />
     <path
       fill="#fff"
       transform="translate(11.4 13) scale(0.239)"
