@@ -8,6 +8,853 @@ export const mediumProfile = 'https://medium.com/@anjumarnab050'
 
 export const blogs = [
   {
+    slug: 'understanding-flutter-layout-constraints',
+    title: 'Understanding Flutter Layout Constraints: How Flutter Actually Decides Widget Sizes',
+    subtitle:
+      'Flutter determines widget dimensions through a constraint-based layout system. The process is handled by `BoxConstraints`, which defines the permitted dimensions, and the rendering layer, which calculates widget sizes and positions through `RenderBox` and `RenderFlex`.',
+    tags: ['Flutter', 'Dart', 'Layout'],
+    excerpt:
+      'Flutter determines widget dimensions through a constraint-based layout system. The process is handled by BoxConstraints, which defines the permitted dimensions, and the rendering layer, which calculates widget sizes and positions through RenderBox and RenderFlex.',
+    repo: null,
+    url: 'https://medium.com/@anjumarnab050/understanding-flutter-layout-constraints-how-flutter-actually-decides-widget-sizes-1ecea6a6aec9',
+    content: [
+      { type: 'p', text: 'You set `width: 100`, but the widget occupies the entire screen. You put an `Expanded` inside a `Column`, and suddenly Flutter throws an exception. You wrap something in a `Center`, and the layout starts behaving differently.' },
+      { type: 'p', text: 'These problems often lead developers to try different combinations of `Container`, `SizedBox`, `Expanded`, and `Center` until the UI looks correct.' },
+      { type: 'p', text: 'But there is a better approach: understand how Flutter\u2019s layout system actually works.' },
+      { type: 'p', text: 'Flutter uses a constraint-based layout model. A widget does not independently decide its dimensions. Instead, its parent provides a range of permissible dimensions, and the widget must choose its size within that range.' },
+      { type: 'p', text: 'The fundamental rule is:' },
+      { type: 'quote', text: 'Constraints go down. Sizes go up. Parent sets position.' },
+
+      { type: 'h2', text: '1. Understanding the Flutter layout model' },
+      { type: 'p', text: 'Before discussing individual widgets, we need to understand how Flutter approaches layout.' },
+      { type: 'p', text: 'Unlike developers coming from traditional HTML/CSS layouts, Flutter developers should not assume that assigning a width or height directly determines the final dimensions of a widget.' },
+      { type: 'p', text: 'Consider this example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Container(width: 100, height: 100, color: Colors.red)`,
+      },
+      { type: 'p', text: 'You might expect this widget to always occupy exactly 100 \u00d7 100 logical pixels.' },
+      { type: 'p', text: 'However, that is not necessarily true.' },
+      { type: 'p', text: 'If its parent requires it to occupy the entire available screen area, the parent constraints take precedence over the requested dimensions.' },
+      { type: 'p', text: 'This happens because Flutter uses a parent-to-child constraint negotiation process.' },
+
+      { type: 'h3', text: 'The three fundamental rules' },
+      { type: 'p', text: 'Flutter\u2019s layout process can be divided into three stages:' },
+      { type: 'p', text: '**1. Constraints go down**' },
+      { type: 'p', text: 'Every widget receives constraints from its parent. These constraints specify the minimum and maximum width and height the widget is allowed to occupy.' },
+      { type: 'p', text: '**2. Sizes go up**' },
+      { type: 'p', text: 'After receiving constraints, a widget determines its dimensions and reports its chosen size back to its parent.' },
+      { type: 'p', text: '**3. Parent sets position**' },
+      { type: 'p', text: 'The parent decides where the child should be positioned within the parent\u2019s own coordinate space.' },
+      { type: 'p', text: 'For example, consider:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Center(
+  child: Container(
+    width: 100,
+    height: 100,
+    color: Colors.red,
+  ),
+)`,
+      },
+      { type: 'p', text: 'The layout process looks approximately like this:' },
+      {
+        type: 'list',
+        ordered: true,
+        items: [
+          'The screen provides constraints to `Center`.',
+          '`Center` occupies the available screen area.',
+          '`Center` loosens the constraints passed to its child.',
+          'The `Container` requests 100 \u00d7 100.',
+          'The child selects that size because it is permitted by the constraints.',
+          '`Center` positions the child in the middle of its available area.',
+        ],
+      },
+      { type: 'p', text: 'The important observation is that `Center` does not simply add visual alignment. It also changes how constraints are passed to its child.' },
+      { type: 'p', text: 'That is why adding `Center` can change the dimensions of a widget.' },
+
+      { type: 'h2', text: '2. What exactly is a constraint?' },
+      { type: 'p', text: 'To understand this mechanism technically, we need to look at the `BoxConstraints` class. Flutter represents box constraints using four values:' },
+      {
+        type: 'list',
+        items: ['`minWidth`', '`maxWidth`', '`minHeight`', '`maxHeight`'],
+      },
+      { type: 'p', text: 'Conceptually, a constraint looks like this:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `BoxConstraints(
+  minWidth: 0,
+  maxWidth: 300,
+  minHeight: 0,
+  maxHeight: 500,
+)`,
+      },
+      { type: 'p', text: 'This means that the child can choose:' },
+      {
+        type: 'list',
+        items: [
+          'A width between 0 and 300 logical pixels.',
+          'A height between 0 and 500 logical pixels.',
+        ],
+      },
+      { type: 'p', text: 'The widget is free to choose its preferred dimensions, provided that they satisfy these restrictions.' },
+      { type: 'p', text: 'Mathematically:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `minWidth <= width <= maxWidth
+
+minHeight <= height <= maxHeight`,
+      },
+      { type: 'p', text: 'This is the foundation of Flutter\u2019s box layout system.' },
+
+      { type: 'h3', text: 'Tight constraints' },
+      { type: 'p', text: 'A tight constraint means the minimum and maximum dimensions are equal.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `BoxConstraints.tightFor(width: 200, height: 100)`,
+      },
+      { type: 'p', text: 'This is equivalent to:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `minWidth  = 200
+maxWidth  = 200`,
+      },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `minHeight = 100
+maxHeight = 100`,
+      },
+      { type: 'p', text: 'There is no freedom for the child to choose a different size.' },
+      { type: 'p', text: 'It must occupy exactly 200 \u00d7 100 logical pixels.' },
+
+      { type: 'h3', text: 'Loose constraints' },
+      { type: 'p', text: 'A loose constraint allows a child to choose a smaller size while maintaining an upper limit.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `BoxConstraints.loose(const Size(300, 500))`,
+      },
+      { type: 'p', text: 'Conceptually:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `minWidth  = 0
+maxWidth  = 300`,
+      },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `minHeight = 0
+maxHeight = 500`,
+      },
+      { type: 'p', text: 'The child can occupy any valid size within those boundaries.' },
+      { type: 'p', text: 'This is the kind of constraint transformation that makes widgets such as `Center` useful.' },
+
+      { type: 'h3', text: 'Unbounded constraints' },
+      { type: 'p', text: 'An unbounded constraint means that one or both maximum dimensions are infinite.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `BoxConstraints(
+  minWidth: 0,
+  maxWidth: double.infinity,
+  minHeight: 0,
+  maxHeight: 500,
+)`,
+      },
+      { type: 'p', text: 'The child has no finite maximum width imposed by this constraint.' },
+      { type: 'p', text: 'However, unbounded does not mean that Flutter can render an infinitely large widget.' },
+      { type: 'p', text: 'It means that the parent has not provided a finite upper limit in that dimension.' },
+      { type: 'p', text: 'A widget that attempts to expand as much as possible cannot meaningfully determine its size when that dimension is unbounded.' },
+      { type: 'p', text: 'This distinction becomes especially important when working with scrollable widgets and flex layouts.' },
+
+      { type: 'h2', text: '3. Why does a Container sometimes ignore its width and height?' },
+      { type: 'p', text: 'Let\u2019s investigate one of the most common misunderstandings.' },
+      { type: 'p', text: 'Consider:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Container(width: 100, height: 100, color: Colors.red)`,
+      },
+      { type: 'p', text: 'When placed directly inside the application\u2019s root screen, the container may occupy the entire screen rather than its requested 100 \u00d7 100 dimensions.' },
+      { type: 'p', text: 'Why?' },
+      { type: 'p', text: 'Because the root layout provides tight constraints to its child.' },
+      { type: 'p', text: 'For example, suppose the screen provides:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `minWidth  = 400
+maxWidth  = 400`,
+      },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `minHeight = 800
+maxHeight = 800`,
+      },
+      { type: 'p', text: 'The `Container` requests:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `width  = 100
+height = 100`,
+      },
+      { type: 'p', text: 'But the incoming constraints require:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `width  = 400
+height = 800`,
+      },
+      { type: 'p', text: 'Both requirements cannot be satisfied simultaneously.' },
+      { type: 'p', text: 'The incoming constraints win.' },
+      { type: 'p', text: 'Therefore, the final size is: 400 \u00d7 800' },
+      { type: 'p', text: 'This is why a width or height specified by a child cannot override tight constraints imposed by its parent.' },
+
+      { type: 'h3', text: 'The solution: introduce a widget that loosens constraints' },
+      { type: 'p', text: 'Now consider:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Center(
+  child: Container(
+    width: 100,
+    height: 100,
+    color: Colors.red,
+  ),
+)`,
+      },
+      { type: 'p', text: "The `Center` receives the screen's tight constraints but does not pass those same tight constraints directly to its child." },
+      { type: 'p', text: 'Instead, it allows the child to choose a smaller size within the available space.' },
+      { type: 'p', text: 'The `Container` can now select 100 \u00d7 100.' },
+      { type: 'p', text: 'This is a useful example of why understanding constraint propagation is more effective than memorizing random widget combinations.' },
+
+      { type: 'h2', text: '4. How different widgets handle constraints' },
+      { type: 'p', text: 'Not all Flutter widgets behave identically.' },
+      { type: 'p', text: 'The documentation describes three broad categories of box behavior.' },
+
+      { type: 'h3', text: '4.1 Widgets that try to become as large as possible' },
+      { type: 'p', text: 'Examples:' },
+      { type: 'list', items: ['`Center`', '`ListView`'] },
+      { type: 'p', text: 'These widgets generally try to occupy as much available space as their incoming constraints permit.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Center(
+  child: Container(
+    width: 100,
+    height: 100,
+    color: Colors.red,
+  ),
+)`,
+      },
+      { type: 'p', text: 'The `Center` expands to the available area, while allowing its child to be smaller.' },
+      { type: 'p', text: 'An important distinction: the parent widget\u2019s desire to occupy maximum space does not necessarily mean that its child must also occupy maximum space.' },
+
+      { type: 'h3', text: '4.2 Widgets that try to match their children\u2019s dimensions' },
+      { type: 'p', text: 'Examples:' },
+      { type: 'list', items: ['`Transform`', '`Opacity`'] },
+      { type: 'p', text: 'These widgets generally size themselves based on their child, subject to the constraints received from their parent.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Opacity(
+  opacity: 0.5,
+  child: Container(
+    width: 100,
+    height: 100,
+    color: Colors.red,
+  ),
+)`,
+      },
+      { type: 'p', text: 'The `Opacity` widget does not inherently need to occupy the entire available screen area. Its size is generally determined by its child, within the incoming constraints.' },
+
+      { type: 'h3', text: '4.3 Widgets that have a preferred size' },
+      { type: 'p', text: 'Examples:' },
+      { type: 'list', items: ['`Image`', '`Text`'] },
+      { type: 'p', text: 'These widgets have sizing behavior based on their content, configuration, and incoming constraints.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Text('Hello Flutter', style: TextStyle(fontSize: 20))`,
+      },
+      { type: 'p', text: 'The text\u2019s natural dimensions depend on factors such as its content, font size, font metrics, and text layout configuration.' },
+      { type: 'p', text: 'However, it still has to respect the constraints provided by its parent.' },
+
+      { type: 'h3', text: 'An important exception: Container' },
+      { type: 'p', text: '`Container` is interesting because its behavior changes depending on its constructor arguments.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Container(color: Colors.red)`,
+      },
+      { type: 'p', text: 'A container without explicit dimensions or a child may attempt to become as large as possible.' },
+      { type: 'p', text: 'But:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Container(width: 100, height: 100, color: Colors.red)`,
+      },
+      { type: 'p', text: 'It attempts to use its requested dimensions, provided the incoming constraints permit them.' },
+      { type: 'p', text: 'And:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Container(
+  padding: const EdgeInsets.all(16),
+  child: const Text('Hello'),
+)`,
+      },
+      { type: 'p', text: 'It considers its child\u2019s dimensions and adds its own padding when determining its size.' },
+      { type: 'p', text: 'Therefore, it is incorrect to assume that every `Container` behaves in exactly the same way.' },
+
+      { type: 'h2', text: '5. Understanding ConstrainedBox and constraint composition' },
+      { type: 'p', text: '`ConstrainedBox` is one of the most useful widgets for understanding how Flutter combines constraints.' },
+      { type: 'p', text: 'Consider:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `ConstrainedBox(
+  constraints: const BoxConstraints(
+    minWidth: 70,
+    minHeight: 70,
+    maxWidth: 150,
+    maxHeight: 150,
+  ),
+  child: Container(
+    width: 10,
+    height: 10,
+    color: Colors.red,
+  ),
+)`,
+      },
+      { type: 'p', text: 'You might expect the container to become 70 \u00d7 70.' },
+      { type: 'p', text: 'However, that is not guaranteed.' },
+      { type: 'p', text: 'Why?' },
+      { type: 'p', text: 'Because `ConstrainedBox` does not replace the constraints received from its parent. It imposes additional constraints on top of them.' },
+      { type: 'p', text: 'Suppose its parent provides tight constraints of 400 \u00d7 800.' },
+      { type: 'p', text: 'The `ConstrainedBox` cannot override those incoming constraints with its own maximum width of 150.' },
+      { type: 'p', text: 'The effective constraints remain tight at 400 \u00d7 800.' },
+      { type: 'p', text: 'Now introduce `Center`:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Center(
+  child: ConstrainedBox(
+    constraints: const BoxConstraints(
+      minWidth: 70,
+      minHeight: 70,
+      maxWidth: 150,
+      maxHeight: 150,
+    ),
+    child: Container(
+      width: 10,
+      height: 10,
+      color: Colors.red,
+    ),
+  ),
+)`,
+      },
+      { type: 'p', text: 'The `Center` loosens the constraints passed to `ConstrainedBox`.' },
+      { type: 'p', text: 'Now the additional constraints can take effect.' },
+      { type: 'p', text: 'The container wants to be 10 \u00d7 10, but its minimum permitted dimensions are 70 \u00d7 70.' },
+      { type: 'p', text: 'Therefore, its final size becomes 70 \u00d7 70.' },
+      { type: 'p', text: 'This illustrates an important principle:' },
+      { type: 'p', text: '**Constraints are composed through the widget tree. A child cannot use its own constraints to violate restrictions imposed by an ancestor.**' },
+
+      { type: 'h3', text: 'ConstrainedBox vs LimitedBox' },
+      { type: 'p', text: 'Another useful distinction is between `ConstrainedBox` and `LimitedBox`.' },
+      { type: 'p', text: '`ConstrainedBox` adds constraints regardless of whether the incoming constraints are bounded or unbounded, subject to the constraints remaining valid.' },
+      { type: 'p', text: '`LimitedBox`, on the other hand, applies its maximum dimensions when it receives unbounded constraints.' },
+      { type: 'p', text: 'Example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `UnconstrainedBox(
+  child: LimitedBox(
+    maxWidth: 100,
+    child: Container(
+      width: double.infinity,
+      height: 100,
+      color: Colors.red,
+    ),
+  ),
+)`,
+      },
+      { type: 'p', text: 'Here, `LimitedBox` provides a finite maximum width when its incoming width constraint is unbounded.' },
+      { type: 'p', text: 'This can prevent a child requesting infinite width from producing an invalid layout.' },
+
+      { type: 'h2', text: '6. Understanding UnconstrainedBox and OverflowBox' },
+      { type: 'p', text: 'Sometimes a widget needs to let its child operate with fewer restrictions.' },
+      { type: 'p', text: 'Flutter provides widgets for these situations.' },
+
+      { type: 'h3', text: 'UnconstrainedBox' },
+      { type: 'p', text: 'An `UnconstrainedBox` allows its child to choose a size without the usual maximum constraints in the relevant dimensions.' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `UnconstrainedBox(
+  child: Container(
+    width: 200,
+    height: 100,
+    color: Colors.red,
+  ),
+)`,
+      },
+      { type: 'p', text: "The `UnconstrainedBox` itself still has to respect its parent's constraints." },
+      { type: 'p', text: 'However, its child can become larger than the space occupied by the `UnconstrainedBox`.' },
+      { type: 'p', text: 'If the child becomes too large, Flutter can display an overflow warning.' },
+      { type: 'p', text: 'An important limitation is that removing constraints does not mean infinite dimensions are valid.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `UnconstrainedBox(
+  child: Container(
+    width: double.infinity,
+    height: 100,
+  ),
+)`,
+      },
+      { type: 'p', text: 'This can produce an error because the child has no finite width to resolve against.' },
+
+      { type: 'h3', text: 'OverflowBox' },
+      { type: 'p', text: '`OverflowBox` provides more explicit control over the constraints passed to its child.' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `OverflowBox(
+  minWidth: 0,
+  minHeight: 0,
+  maxWidth: double.infinity,
+  maxHeight: double.infinity,
+  child: Container(
+    width: 400,
+    height: 100,
+    color: Colors.red,
+  ),
+)`,
+      },
+      { type: 'p', text: 'Unlike `UnconstrainedBox`, `OverflowBox` does not display the same overflow warning simply because its child exceeds the available space.' },
+      { type: 'p', text: 'It allows the child to overflow while the parent maintains its own size.' },
+      { type: 'p', text: 'However, this does not mean the entire child will necessarily be visible. Clipping and painting behavior still matter.' },
+      { type: 'p', text: 'Use these widgets only when their behavior is actually required. They should not be used as general-purpose fixes for incorrectly designed layouts.' },
+
+      { type: 'h2', text: '7. FittedBox: understanding constraints and scaling' },
+      { type: 'p', text: '`FittedBox` is another widget that becomes much easier to understand when you know the constraint model.' },
+      { type: 'p', text: 'Consider:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `FittedBox(child: Text('Some Example Text'))`,
+      },
+      { type: 'p', text: 'The `FittedBox` receives constraints from its parent.' },
+      { type: 'p', text: 'It allows the text to determine its natural dimensions and then scales the text to fit the available space, according to its `fit` configuration.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `FittedBox(
+  fit: BoxFit.contain,
+  child: Text(
+    'Flutter Layout',
+    style: TextStyle(fontSize: 40),
+  ),
+)`,
+      },
+      { type: 'p', text: 'Now consider placing it inside a `Center`:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Center(
+  child: FittedBox(
+    child: Text('Some Example Text'),
+  ),
+)`,
+      },
+      { type: 'p', text: 'The behavior changes.' },
+      { type: 'p', text: 'The `Center` allows the `FittedBox` to size itself to its child, up to the available screen dimensions.' },
+      { type: 'p', text: 'If the text already fits, scaling may not be necessary.' },
+      { type: 'p', text: 'If the text is too large, `FittedBox` can scale it down to fit.' },
+
+      { type: 'h3', text: 'An important limitation' },
+      { type: 'p', text: '`FittedBox` requires finite constraints to determine a meaningful scaling operation.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `FittedBox(
+  child: Container(
+    width: double.infinity,
+    height: 20,
+    color: Colors.red,
+  ),
+)`,
+      },
+      { type: 'p', text: 'This is problematic because the child has an infinite requested width, leaving no finite width from which to calculate the scaling.' },
+      { type: 'p', text: 'Remember that `FittedBox` is a scaling widget, not a replacement for proper responsive layout.' },
+      { type: 'p', text: 'If text should wrap naturally, allowing `Text` to receive a finite maximum width is often a better solution.' },
+
+      { type: 'h2', text: '8. Row and Column: the most important practical application' },
+      { type: 'p', text: 'If there is one area where understanding constraints becomes particularly important, it is `Row` and `Column`.' },
+      { type: 'p', text: 'Both widgets are implementations of Flutter\u2019s flex layout system.' },
+      {
+        type: 'list',
+        items: ['`Row` arranges children horizontally.', '`Column` arranges children vertically.'],
+      },
+      { type: 'p', text: 'Their behavior depends heavily on the constraints they receive.' },
+
+      { type: 'h3', text: '8.1 Why does a Row overflow?' },
+      { type: 'p', text: 'Consider:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Row(
+  children: [
+    Container(
+      color: Colors.red,
+      child: const Text(
+        'This is a very long text that will not fit',
+      ),
+    ),
+    Container(
+      color: Colors.green,
+      child: const Text('Goodbye'),
+    ),
+  ],
+)`,
+      },
+      { type: 'p', text: 'A common assumption is that `Row` automatically divides the available width between its children.' },
+      { type: 'p', text: 'It does not.' },
+      { type: 'p', text: 'During its initial layout process, a `Row` generally lays out non-flex children with unbounded constraints along its main axis.' },
+      { type: 'p', text: 'In this example, the first text widget can request its natural horizontal width.' },
+      { type: 'p', text: 'The second child also requests the width it needs.' },
+      { type: 'p', text: 'If the combined width exceeds the available width, the `Row` overflows.' },
+
+      { type: 'h3', text: '8.2 How Expanded solves this problem' },
+      { type: 'p', text: 'Now consider:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Row(
+  children: [
+    Expanded(
+      child: Container(
+        color: Colors.red,
+        child: const Text(
+          'This is a very long text that will not fit',
+        ),
+      ),
+    ),
+    Container(
+      color: Colors.green,
+      child: const Text('Goodbye'),
+    ),
+  ],
+)`,
+      },
+      { type: 'p', text: '`Expanded` is a flex widget with a tight fit.' },
+      { type: 'p', text: 'It tells the `Row` that its child should occupy a calculated portion of the remaining main-axis space.' },
+      { type: 'p', text: 'Conceptually, the layout process is:' },
+      {
+        type: 'list',
+        ordered: true,
+        items: [
+          'The `Row` receives a finite maximum width.',
+          'It lays out non-flex children and determines how much width they consume.',
+          'It calculates the remaining available width.',
+          'It distributes that space among flex children according to their flex factors.',
+          'It lays out the flex children using the allocated dimensions.',
+        ],
+      },
+      { type: 'p', text: 'In this example, the `Expanded` child receives the remaining width after accounting for the `Goodbye` widget.' },
+      { type: 'p', text: 'The text inside it now has a finite maximum width and can wrap onto multiple lines.' },
+
+      { type: 'h3', text: '8.3 Expanded vs Flexible' },
+      { type: 'p', text: 'Both widgets participate in flex layout, but their fitting behavior differs.' },
+      { type: 'p', text: '`Expanded` uses `FlexFit.tight`. This means its child must fill the allocated space. `Flexible` defaults to `FlexFit.loose`.' },
+      { type: 'p', text: 'This means its child can occupy less than the allocated space.' },
+      { type: 'p', text: 'Example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Row(
+  children: [
+    Flexible(
+      child: Container(
+        color: Colors.red,
+        child: const Text('Flexible content'),
+      ),
+    ),
+    Expanded(
+      child: Container(
+        color: Colors.green,
+        child: const Text('Expanded content'),
+      ),
+    ),
+  ],
+)`,
+      },
+      { type: 'p', text: 'The flexible child can choose a smaller size within its allocation, while the expanded child must fill its allocation.' },
+      { type: 'p', text: 'Understanding this difference is important when designing layouts that need to adapt to different content lengths.' },
+
+      { type: 'h2', text: '9. Why Expanded inside a scrollable Column throws an error' },
+      { type: 'p', text: 'This is one of the most common Flutter layout errors.' },
+      { type: 'p', text: 'Consider:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `SingleChildScrollView(
+  child: Column(
+    children: [
+      const Text('Header'),
+      Expanded(
+        child: Container(
+          color: Colors.red,
+        ),
+      ),
+    ],
+  ),
+)`,
+      },
+      { type: 'p', text: 'You might expect `Expanded` to occupy the remaining vertical space.' },
+      { type: 'p', text: 'But what exactly is the remaining space?' },
+      { type: 'p', text: 'A vertically scrolling widget allows its child to extend vertically beyond the visible viewport.' },
+      { type: 'p', text: 'Therefore, the `Column` can receive an unbounded maximum height in its main axis.' },
+      { type: 'p', text: 'Conceptually:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `Column constraints:
+minHeight = 0
+maxHeight = infinity`,
+      },
+      { type: 'p', text: 'Now remember what `Expanded` means.' },
+      { type: 'p', text: 'It asks the flex parent to allocate a portion of the remaining main-axis space.' },
+      { type: 'p', text: 'But the parent has no finite maximum height from which to calculate that remaining space.' },
+      { type: 'p', text: 'There is no meaningful finite amount to divide.' },
+      { type: 'p', text: 'This creates the familiar unbounded-height flex exception.' },
+
+      { type: 'h3', text: 'How should you fix it?' },
+      { type: 'p', text: 'The solution depends on the intended layout.' },
+      { type: 'p', text: 'If the content should simply scroll, remove `Expanded`:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `SingleChildScrollView(
+  child: Column(
+    children: [
+      const Text('Header'),
+      Container(
+        height: 300,
+        color: Colors.red,
+      ),
+    ],
+  ),
+)`,
+      },
+      { type: 'p', text: 'If you want a screen with a fixed header and a scrollable content area, use a bounded layout:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `Column(
+  children: [
+    const Text('Header'),
+    Expanded(
+      child: ListView(
+        children: const [
+          Text('Item 1'),
+          Text('Item 2'),
+          Text('Item 3'),
+        ],
+      ),
+    ),
+  ],
+)`,
+      },
+      { type: 'p', text: 'In the second example, the outer `Column` receives bounded height from its parent. `Expanded` can therefore calculate the remaining height and allocate it to the `ListView`.' },
+      { type: 'p', text: 'The distinction is not about which widget is better. It is about whether the flex parent has finite space to distribute.' },
+
+      { type: 'h2', text: '10. The rendering architecture behind layout constraints' },
+      { type: 'p', text: 'So far, we have discussed layout from the perspective of widgets.' },
+      { type: 'p', text: 'But widgets themselves are not the objects that perform the actual layout calculations. Flutter\u2019s rendering architecture uses render objects.' },
+      { type: 'p', text: 'For box-based layout, the important classes are:' },
+      {
+        type: 'list',
+        items: ['`RenderObject`', '`RenderBox`', '`BoxConstraints`', '`RenderFlex`'],
+      },
+
+      { type: 'h3', text: 'What is RenderBox?' },
+      { type: 'p', text: '`RenderBox` is the base class for render objects that use a two-dimensional box layout model. It participates in Flutter\u2019s layout and painting pipeline.' },
+      { type: 'p', text: 'A `RenderBox` receives constraints from its parent and calculates a size that satisfies those constraints.' },
+      { type: 'p', text: 'Conceptually, the layout process is:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `Parent RenderObject
+        |
+        | passes BoxConstraints
+        v
+Child RenderBox
+        |
+        | performs layout
+        v
+Child determines Size
+        |
+        | reports size
+        v
+Parent positions child`,
+      },
+      { type: 'p', text: 'The parent then uses the child\u2019s dimensions to determine its own layout.' },
+
+      { type: 'h3', text: 'How does Row connect to RenderFlex?' },
+      { type: 'p', text: '`Row` and `Column` are widget-level configurations of the flex layout system.' },
+      { type: 'p', text: 'Both ultimately create a `RenderFlex` render object.' },
+      { type: 'p', text: 'You can investigate this yourself in the Flutter SDK.' },
+      { type: 'p', text: 'In Android Studio or IntelliJ:' },
+      {
+        type: 'list',
+        ordered: true,
+        items: [
+          'Navigate to the `Column` class.',
+          'Observe that it extends `Flex`.',
+          'Navigate to `Flex`.',
+          'Find its `createRenderObject()` implementation.',
+          'Notice that it creates a `RenderFlex`.',
+          'Navigate to `RenderFlex` and inspect its `performLayout()` method.',
+        ],
+      },
+      { type: 'p', text: 'This is where the actual flex layout calculations happen.' },
+      { type: 'p', text: 'It is a useful exercise because it connects the widget APIs you use every day with the underlying rendering implementation.' },
+
+      { type: 'h3', text: 'Why does Flutter use this approach?' },
+      { type: 'p', text: 'The constraint-based model allows layout to be calculated through a structured parent-to-child process.' },
+      { type: 'p', text: 'A child does not need to know the entire screen hierarchy to determine its own size.' },
+      { type: 'p', text: 'It only needs its incoming constraints and its own layout requirements.' },
+      { type: 'p', text: 'This makes the layout system composable: individual widgets can implement their own sizing behavior while following the same underlying protocol.' },
+
+      { type: 'h2', text: '11. A practical method for debugging layout problems' },
+      { type: 'p', text: 'Instead of randomly adding `Center`, `Expanded`, or `SizedBox`, use a systematic approach.' },
+      { type: 'p', text: 'Whenever a widget does not have the dimensions you expect, ask these questions:' },
+
+      { type: 'h3', text: 'Step 1: Who is the parent?' },
+      { type: 'p', text: 'Identify the immediate parent of the widget.' },
+      { type: 'p', text: 'Remember that the immediate parent determines the constraints passed to the child.' },
+
+      { type: 'h3', text: 'Step 2: What constraints does the parent provide?' },
+      { type: 'p', text: 'Determine whether the constraints are:' },
+      {
+        type: 'list',
+        items: ['Tight', 'Loose', 'Bounded', 'Unbounded'],
+      },
+      { type: 'p', text: 'Pay particular attention to the maximum width and height.' },
+
+      { type: 'h3', text: 'Step 3: What does the child want to do?' },
+      { type: 'p', text: 'Does it want to:' },
+      {
+        type: 'list',
+        items: [
+          'Occupy the maximum available space?',
+          'Match its child\u2019s dimensions?',
+          'Use a preferred or content-based size?',
+          'Fill an allocated flex region?',
+        ],
+      },
+
+      { type: 'h3', text: 'Step 4: Are the requested dimensions compatible with the constraints?' },
+      { type: 'p', text: 'For example, a child requesting 100 pixels cannot become 100 pixels wide if its parent imposes a tight width of 300 pixels.' },
+
+      { type: 'h3', text: 'Step 5: Is the main-axis constraint bounded?' },
+      { type: 'p', text: 'This is especially important when working with `Row`, `Column`, `Expanded`, and `Flexible`.' },
+
+      { type: 'h3', text: 'Step 6: Choose the widget that changes the constraints in the way you actually need.' },
+      { type: 'p', text: 'Examples:' },
+      {
+        type: 'list',
+        items: [
+          'Use `Center` to loosen constraints and position a child.',
+          'Use `ConstrainedBox` to impose additional limits.',
+          'Use `SizedBox` to request specific dimensions.',
+          'Use `Expanded` to occupy allocated flex space.',
+          'Use `Flexible` when a child should be allowed to occupy less than its flex allocation.',
+          'Use `UnconstrainedBox` when deliberately removing constraints is necessary.',
+        ],
+      },
+
+      { type: 'h3', text: 'Inspecting constraints during development' },
+      { type: 'p', text: 'You can also use Flutter\u2019s layout-related debugging facilities.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `LayoutBuilder(
+  builder: (context, constraints) {
+    debugPrint(
+      'minWidth: \${constraints.minWidth}, '
+      'maxWidth: \${constraints.maxWidth}, '
+      'minHeight: \${constraints.minHeight}, '
+      'maxHeight: \${constraints.maxHeight}',
+    );
+
+    return Container(
+      width: 100,
+      height: 100,
+      color: Colors.red,
+    );
+  },
+)`,
+      },
+      { type: 'p', text: '`LayoutBuilder` gives you access to the constraints available at its position in the layout tree.' },
+      { type: 'p', text: 'This is particularly useful when investigating responsive layouts or understanding why a nested widget receives unexpected dimensions.' },
+      { type: 'p', text: 'You can also enable Flutter\u2019s visual layout debugging tools, such as `debugPaintSizeEnabled`, to inspect widget boundaries and spacing.' },
+
+      { type: 'h2', text: '12. Key takeaways' },
+      { type: 'p', text: 'Understanding Flutter constraints changes how you approach UI development.' },
+      { type: 'p', text: 'Instead of asking, \u201cWhich widget should I wrap this in?\u201d, you start asking, \u201cWhat constraints is this widget receiving, and how are those constraints affecting its size?\u201d' },
+      { type: 'p', text: 'Here are the most important concepts to remember:' },
+      {
+        type: 'list',
+        ordered: true,
+        items: [
+          'Constraints flow from parent to child, sizes flow from child to parent, and parents determine child positions.',
+          'A widget\u2019s requested width and height cannot override tight constraints imposed by its parent.',
+          '`BoxConstraints` defines minimum and maximum width and height.',
+          '`Center` can loosen constraints passed to its child while occupying the available space itself.',
+          '`ConstrainedBox` adds restrictions; it does not override tighter constraints from ancestors.',
+          '`Row` and `Column` use flex layout, and their behavior depends on whether the main-axis constraints are bounded.',
+          '`Expanded` needs finite remaining space to distribute.',
+          'Scrollable widgets commonly introduce unbounded constraints along their scrolling direction.',
+          '`FittedBox` scales content; it does not replace proper constraint management.',
+          'Understanding `RenderBox` and `RenderFlex` helps connect widget-level behavior to Flutter\u2019s rendering architecture.',
+        ],
+      },
+
+      { type: 'h2', text: 'Conclusion' },
+      { type: 'p', text: 'Flutter\u2019s layout system becomes much easier to reason about once you stop thinking of widgets as independent objects with fixed dimensions.' },
+      { type: 'p', text: 'A widget\u2019s final size is the result of a negotiation between its own sizing preferences and the constraints imposed by its parent.' },
+      { type: 'p', text: 'This is why the same `Container` can occupy an entire screen in one location and only 100 \u00d7 100 pixels in another.' },
+      { type: 'p', text: 'The next time a Flutter layout behaves unexpectedly, don\u2019t immediately add another widget to fix it.' },
+      { type: 'p', text: 'Trace the constraints from the parent to the child, understand what size the child wants, and determine whether that size is permitted.' },
+      { type: 'p', text: 'Once you develop this habit, many seemingly complicated Flutter layout problems become predictable.' },
+      { type: 'p', text: '**Remember: Constraints go down. Sizes go up. Parent sets position.**' },
+    ],
+  },
+
+  {
     slug: 'on-device-llms-in-flutter',
     title: 'Understanding On-Device LLMs in Flutter: Flutter Edge AI and LiteRT-LM',
     subtitle:
