@@ -22,7 +22,7 @@ export const links = {
   github: 'https://github.com/anjumArnab',
   linkedin: 'https://www.linkedin.com/in/anjumarnab/',
   // Direct-download form of the Drive file: SAKIB_ANJUM_ARNAB_RESUME.pdf
-  resume: 'https://drive.google.com/uc?export=download&id=1kfxthM57sx-NXMXNaPSBYMPIXHiskJFt',
+  resume: 'https://drive.google.com/uc?export=download&id=159FzxSu_4QlG4IXb9n6uRQr9GAwiOuw3',
 }
 
 export const skills = [
