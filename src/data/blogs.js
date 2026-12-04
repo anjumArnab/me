@@ -8,6 +8,897 @@ export const mediumProfile = 'https://medium.com/@anjumarnab050'
 
 export const blogs = [
   {
+    slug: 'how-push-notifications-actually-work',
+    title: 'How Push Notifications Actually Work: From Your Backend to an Android or iOS Device',
+    subtitle:
+      'When we implement push notifications in Flutter, we usually integrate a package such as `firebase_messaging`, retrieve an FCM token, send that token to our backend, and wait for notifications.',
+    tags: ['Flutter', 'Firebase', 'Push Notifications'],
+    excerpt:
+      'A remote push notification travels from your backend through FCM and APNs to the operating system, which displays it even when your app is not running. The full delivery lifecycle, from device registration and OAuth authentication to Android\u2019s shared connection and iOS\u2019s apsd daemon.',
+    repo: null,
+    url: 'https://medium.com/@anjumarnab050/how-push-notifications-actually-work-from-your-backend-to-an-android-or-ios-device-6448536e0fe9',
+    content: [
+      { type: 'p', text: 'But have you ever wondered what happens after your backend sends a notification?' },
+      { type: 'p', text: 'How does Firebase Cloud Messaging (FCM) communicate with a device? Does the mobile application maintain a WebSocket connection with Firebase? If the application is terminated, how does the device receive the notification? And how does the operating system display a notification even when the application process is not running?' },
+      { type: 'p', text: 'To understand push notifications properly, we need to look beyond the Flutter package and understand the communication architecture between the backend, push notification services, and the mobile operating system.' },
+      { type: 'p', text: 'In this article, we will explore the complete lifecycle of a remote push notification, with particular attention to how the backend sends messages and how those messages reach Android and iOS devices.' },
+
+      { type: 'h2', text: 'Understanding the Push Notification Architecture' },
+      { type: 'p', text: 'A typical push notification system consists of three major components:' },
+      {
+        type: 'list',
+        ordered: true,
+        items: [
+          '**Application Backend:** Responsible for deciding when a notification should be sent and creating the message.',
+          '**Push Notification Service:** Responsible for accepting the message and routing it to the appropriate platform.',
+          '**Mobile Operating System:** Responsible for maintaining system-level connectivity, receiving the message, and displaying the notification or delivering it to the application.',
+        ],
+      },
+      { type: 'p', text: 'For Flutter applications, Firebase Cloud Messaging is commonly used as the push notification service.' },
+      { type: 'p', text: 'The architecture looks like this:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `                 APPLICATION BACKEND
+                          |
+                          |
+                    HTTPS Request
+                          |
+                          v
+                 Firebase Cloud Messaging
+                          |
+                 +--------+--------+
+                 |                 |
+                 v                 v
+           Android Transport     APNs
+                 |                 |
+                 v                 v
+           Android Device      iOS Device
+                 |                 |
+                 v                 v
+           Google Play         iOS System
+              Services          Services
+                 |                 |
+                 v                 v
+            FCM SDK / OS      Notification System
+                 |                 |
+                 v                 v
+           Notification       Notification
+              Display            Display`,
+      },
+      { type: 'p', text: 'The important thing to understand is that the application backend does not directly communicate with the mobile application.' },
+      { type: 'p', text: 'Instead, it communicates with a push notification service, which is responsible for delivering the message through the platform-specific infrastructure.' },
+      { type: 'p', text: 'Firebase describes this architecture using three main layers: the trusted server environment, the FCM backend, and the platform-level transport layer. The FCM SDK on the device then handles messages according to the application\u2019s state and platform behavior.' },
+
+      { type: 'h2', text: 'Device Registration: How Does the Backend Know Where to Send a Notification?' },
+      { type: 'p', text: 'Before a backend can send a notification to a particular device, it needs an identifier for that application installation.' },
+      { type: 'p', text: 'This identifier is called the **FCM registration token**.' },
+      { type: 'p', text: 'When we integrate Firebase Messaging into a Flutter application, the Firebase SDK communicates with Firebase services and obtains a registration token for the application instance.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `final FirebaseMessaging messaging = FirebaseMessaging.instance;
+final String? token = await messaging.getToken();
+debugPrint('FCM Token: $token');`,
+      },
+      { type: 'p', text: 'The returned token identifies an application instance that can receive messages through FCM.' },
+      { type: 'p', text: 'We generally send this token to our backend:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `Flutter Application
+       |
+       | Get FCM Token
+       |
+       v
+   FCM Token
+       |
+       | HTTPS Request
+       |
+       v
+   Application Backend
+       |
+       v
+   Store Token in Database`,
+      },
+      { type: 'p', text: 'The backend can associate the token with a particular user.' },
+      { type: 'h3', text: 'Is the FCM token a network connection?' },
+      { type: 'p', text: 'No. This is an important distinction. An FCM registration token is an identifier, not a socket connection. It tells FCM which application instance should receive a message. It doesn\u2019t represent a continuously open connection between the app and Firebase.' },
+      { type: 'p', text: 'The platform\u2019s messaging infrastructure manages the actual network connection used to deliver messages.' },
+      { type: 'p', text: 'Also, FCM tokens can change. For example, reinstalling the application or certain Firebase installation lifecycle events can result in a new token. Therefore, the application should listen for token changes and synchronize the latest token with its backend.' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
+  // Send the updated token to your backend.
+});`,
+      },
+      { type: 'p', text: 'One more platform-specific detail: iOS has a native APNs device token, while Firebase can provide an FCM registration token to the Flutter application. When using FCM on iOS, Firebase handles the APNs integration behind the scenes.' },
+
+      { type: 'h2', text: 'How Does the Backend Send a Push Notification?' },
+      { type: 'p', text: 'Suppose a user places an order in an e-commerce application. The backend processes the order and wants to send a notification:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `Title: Order Confirmed
+Body: Your order has been placed successfully.`,
+      },
+      { type: 'p', text: 'The backend needs to communicate with Firebase Cloud Messaging.' },
+      { type: 'p', text: 'Firebase provides the **FCM HTTP v1 API** for this purpose.' },
+      { type: 'p', text: 'The endpoint is:' },
+      {
+        type: 'code',
+        lang: 'http',
+        code: `POST https://fcm.googleapis.com/v1/projects/{PROJECT_ID}/messages:send`,
+      },
+      { type: 'p', text: 'This is an HTTPS endpoint.' },
+      { type: 'p', text: 'Notice that the backend communicates with FCM using a normal HTTP request. It does not need to establish a persistent connection with the mobile device.' },
+      { type: 'p', text: 'However, before sending the request, the backend must authenticate itself.' },
+      { type: 'h3', text: 'Backend Authentication' },
+      { type: 'p', text: 'Firebase does not allow arbitrary servers to send notifications to application instances. The backend must prove that it has permission to send messages through the Firebase project. For this purpose, **FCM HTTP v1** uses **OAuth 2.0** authentication.' },
+      { type: 'p', text: 'A typical authentication flow looks like this:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `Backend Server
+      |
+      | Service Account Credentials
+      |
+      v
+Google Authentication Service
+      |
+      | OAuth 2.0 Access Token
+      |
+      v
+Backend Server
+      |
+      | Authorization: Bearer ACCESS_TOKEN
+      |
+      v
+FCM HTTP v1 API`,
+      },
+      { type: 'p', text: 'The backend uses a Google Cloud service account to obtain an **OAuth 2.0** access token. The access token grants permission to call the Firebase Cloud Messaging API.' },
+      { type: 'p', text: 'For FCM, the required OAuth scope is:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `https://www.googleapis.com/auth/firebase.messaging`,
+      },
+      { type: 'p', text: 'The backend then includes the access token in the HTTP request header:' },
+      {
+        type: 'code',
+        lang: 'http',
+        code: `Authorization: Bearer ACCESS_TOKEN
+Content-Type: application/json`,
+      },
+      { type: 'p', text: 'The access token is short-lived, so the backend must obtain a new one when the current token expires.' },
+      { type: 'p', text: '**Important:** The service account private key must never be included in the Flutter application. It belongs exclusively in a trusted backend environment. Firebase Admin SDK simplifies this entire process. It handles credential discovery, OAuth token generation, and API communication.' },
+      { type: 'h3', text: 'Sending a Message Using FCM HTTP v1' },
+      { type: 'p', text: 'Let\u2019s look at the actual HTTP request.' },
+      {
+        type: 'code',
+        lang: 'http',
+        code: `POST https://fcm.googleapis.com/v1/projects/my-project/messages:send`,
+      },
+      { type: 'p', text: 'Request body:' },
+      {
+        type: 'code',
+        lang: 'json',
+        code: `{
+  "message": {
+    "token": "FCM_REGISTRATION_TOKEN",
+    "notification": {
+      "title": "Order Confirmed",
+      "body": "Your order has been placed successfully."
+    }
+  }
+}`,
+      },
+      { type: 'p', text: 'Let\u2019s understand the important fields.' },
+      {
+        type: 'list',
+        items: [
+          '`message`: Contains the notification configuration.',
+          '`token`: Identifies the target application instance.',
+          '`notification`: Contains the title and body that can be displayed as a notification.',
+        ],
+      },
+      { type: 'p', text: 'The backend sends this request over HTTPS to Google\u2019s FCM infrastructure. At this point, the backend is communicating with Firebase, not directly with the Android or iOS device.' },
+      { type: 'h3', text: 'What Happens When FCM Accepts the Request?' },
+      { type: 'p', text: 'When the request is valid and accepted, FCM returns a response containing a message resource name. For example:' },
+      {
+        type: 'code',
+        lang: 'json',
+        code: `{
+  "name": "projects/my-project/messages/0:123456789"
+}`,
+      },
+      { type: 'p', text: 'This response indicates that FCM accepted the message for sending.' },
+      { type: 'p', text: 'It does not mean:' },
+      {
+        type: 'list',
+        items: ['The device has received the message.', 'The operating system has displayed the notification.'],
+      },
+      { type: 'p', text: 'These are separate stages of the delivery lifecycle.' },
+      { type: 'p', text: 'This distinction is important when implementing notification delivery tracking.' },
+
+      { type: 'h2', text: 'What Happens Inside Firebase Cloud Messaging?' },
+      { type: 'p', text: 'After accepting the request, FCM processes the message and determines how to route it to the target device. The architecture can be simplified as follows:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `         Backend Server
+                |
+                | HTTPS / HTTP v1
+                |
+                v
+       FCM Backend Infrastructure
+                |
+                | Identify Target
+                |
+                v
+       Platform Transport Layer
+                |
+          +-----+-----+
+          |           |
+          v           v
+       Android       APNs
+       Transport      |
+          |           |
+          v           v
+       Android       iOS
+       Device        Device`,
+      },
+      { type: 'p', text: 'The FCM backend is responsible for processing the request, generating message metadata, and routing the message through the appropriate platform transport.' },
+      { type: 'p', text: 'For Android, FCM uses the **Android transport layer (ATL)**. For Apple devices, FCM routes messages through **Apple Push Notification service (APNs)**.' },
+      { type: 'p', text: 'This is why FCM can provide a unified API for sending notifications to both Android and iOS devices.' },
+      { type: 'p', text: 'However, the underlying delivery infrastructure is different.' },
+
+      { type: 'h2', text: 'How Does Android Receive Notifications When the Application Is Not Running?' },
+      { type: 'p', text: 'This is where things become interesting.' },
+      { type: 'p', text: 'Imagine the following situation:' },
+      {
+        type: 'list',
+        ordered: true,
+        items: [
+          'You open a Flutter application.',
+          'The application registers with Firebase and obtains an FCM token.',
+          'You close the application.',
+          'Your backend sends a notification.',
+        ],
+      },
+      { type: 'p', text: 'If the application is not running, how can Android receive the notification?' },
+      { type: 'p', text: 'Does the application maintain a background WebSocket connection?' },
+      { type: 'p', text: 'No.' },
+      { type: 'p', text: 'On supported Android devices, Google Play services provides shared infrastructure for receiving push messages. This infrastructure maintains connectivity with Google\u2019s messaging servers independently of individual application processes.' },
+      { type: 'p', text: 'To understand this properly, we need to examine two things:' },
+      {
+        type: 'list',
+        items: [
+          'Google Play services and its role in message delivery.',
+          'The persistent network connection maintained by the device.',
+        ],
+      },
+
+      { type: 'h3', text: 'Google Play Services: The System-Level Messaging Component' },
+      { type: 'p', text: 'Google Play services is a system component that provides a collection of Google services and APIs to Android applications.' },
+      { type: 'p', text: 'One of its responsibilities is supporting Firebase Cloud Messaging on supported Android devices.' },
+      { type: 'p', text: 'The important design decision is that every application does not need to maintain its own persistent connection to Google\u2019s messaging infrastructure.' },
+      { type: 'p', text: 'Instead, Google provides a shared, device-level messaging connection.' },
+      { type: 'p', text: 'Consider what would happen if every application maintained its own persistent connection:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `Application A -------- Connection A -------- Google
+Application B -------- Connection B -------- Google
+Application C -------- Connection C -------- Google
+Application D -------- Connection D -------- Google`,
+      },
+      { type: 'p', text: 'Every connection would require network resources, periodic communication, connection-state management, and potentially additional battery consumption.' },
+      { type: 'p', text: 'Now compare that with the shared approach:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `                      Google Servers
+                             |
+                             |
+                    Shared Messaging
+                       Connection
+                             |
+                             v
+                    Google Play Services
+                             |
+                  +----------+----------+
+                  |          |          |
+                  v          v          v
+              Application A Application B Application C
+                  |          |          |
+                  v          v          v
+               FCM SDK     FCM SDK     FCM SDK`,
+      },
+      { type: 'p', text: 'Instead of maintaining separate connections, applications can use the same system-managed messaging infrastructure.' },
+      { type: 'p', text: 'Android\u2019s documentation explicitly describes FCM as providing a single persistent connection to the cloud that multiple applications can share. This significantly reduces the battery consumption that would result from maintaining separate persistent connections.' },
+      { type: 'p', text: 'This is particularly important for mobile devices because network activity is one of the factors that affect battery consumption.' },
+      { type: 'p', text: '**The key point:** The Flutter application does not own this connection. Google Play services manages the messaging infrastructure, so the connection can remain available even when the Flutter application\u2019s process is not running.' },
+      { type: 'p', text: 'This architecture is available on supported Android devices with Google Play services. Devices without Google Play services may require a different push notification solution provided by the device manufacturer or another platform.' },
+
+      { type: 'h3', text: 'Understanding the Android Network Connection' },
+      { type: 'p', text: 'Now let\u2019s examine the actual network connection.' },
+      { type: 'p', text: 'The device needs to communicate with Google\u2019s messaging infrastructure even when no application is actively using it. For this purpose, the Android messaging infrastructure maintains a long-lived connection to Google\u2019s servers. At the network level, this involves a persistent TCP connection secured with TLS.' },
+      { type: 'p', text: 'The simplified connection lifecycle looks like this:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `        Android Device
+                |
+                |
+         Google Play Services
+                |
+                |
+          TCP Connection
+                |
+                v
+          TLS Handshake
+                |
+                v
+         Google Messaging
+             Server
+                |
+                |
+         Connection Ready`,
+      },
+      { type: 'p', text: 'Once the connection is established, Google can send messages through it without requiring the application to create a new connection.' },
+      { type: 'h3', text: 'Which ports does FCM use?' },
+      { type: 'p', text: 'Google documents the following TCP ports for Android devices receiving FCM messages:' },
+      { type: 'p', text: 'FCM usually uses port `5228`, but it can use `5229` or `5230` as well.' },
+      { type: 'p', text: 'The ports matter particularly in corporate networks where firewalls restrict outgoing connections.' },
+      { type: 'p', text: 'For example, imagine a company Wi-Fi network that allows normal HTTPS traffic on port `443` but blocks TCP connections on ports `5228`, `5229`, and `5230`.' },
+      { type: 'p', text: 'A backend might successfully send a message to FCM, but the Android device could have trouble maintaining its connection to Google\u2019s messaging infrastructure.' },
+      { type: 'p', text: 'The backend-to-FCM connection and the device-to-FCM connection are separate network paths. Both must work for successful delivery.' },
+      { type: 'p', text: 'Firebase recommends allowing the required outbound connections rather than relying on fixed Google server IP addresses, because those addresses can change.' },
+      { type: 'p', text: 'Reference: [Firebase Cloud Messaging \u2014 Network Configuration](https://firebase.google.com/docs/cloud-messaging/network-configuration).' },
+      { type: 'h3', text: 'What is MCS?' },
+      { type: 'p', text: 'You may also come across the term **Mobile Connection Server (MCS)** when researching Android push notification internals.' },
+      { type: 'p', text: 'MCS is associated with Google\u2019s historical Android messaging infrastructure.' },
+      { type: 'p', text: 'It is useful context when investigating how Google\u2019s device-to-cloud messaging system evolved.' },
+      { type: 'p', text: 'However, we should be careful here: the internal protocol and implementation used by Google Play services are not a public application-level contract.' },
+      { type: 'p', text: 'Google\u2019s current FCM documentation describes the shared persistent connection and network requirements, but application developers do not need to implement MCS or communicate with it directly.' },
+      { type: 'p', text: 'Therefore, the most useful technical model is:' },
+      {
+        type: 'list',
+        items: [
+          'TCP provides the underlying transport connection.',
+          'TLS protects the connection.',
+          'Google Play services manages the device-side messaging infrastructure.',
+          'FCM routes messages to the appropriate application instance.',
+        ],
+      },
+      { type: 'p', text: 'We should not assume that every internal protocol detail is publicly documented or guaranteed to remain unchanged.' },
+      { type: 'h3', text: 'How Does a Message Reach the Correct Application?' },
+      { type: 'p', text: 'Now we know that Google Play services maintains a shared connection. But a device may have dozens of applications registered with FCM. How does Google know which application should receive a particular message?' },
+      { type: 'p', text: 'This is where the FCM registration token becomes important. Remember that the token identifies a particular application instance. When the backend sends a message, it includes the target token:' },
+      {
+        type: 'code',
+        lang: 'json',
+        code: `{
+  "message": {
+    "token": "FCM_REGISTRATION_TOKEN",
+    "notification": {
+      "title": "New Order",
+      "body": "You have received a new order."
+    }
+  }
+}`,
+      },
+      { type: 'p', text: 'FCM uses that token to identify the intended recipient. Conceptually, the delivery process looks like this:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `         FCM Backend
+                   |
+                   | Target FCM Token
+                   |
+                   v
+          Android Transport Layer
+                   |
+                   v
+           Google Play Services
+                   |
+                   | Identify Recipient
+                   |
+                   v
+              Target App
+                   |
+                   v
+             Notification
+               Handling`,
+      },
+      { type: 'p', text: 'The exact internal dispatch mechanism between Google Play services, Android system components, and the application SDK is an implementation detail.' },
+      { type: 'p', text: 'We should not assume a specific internal IPC or broadcast mechanism unless it is documented for the particular Android version and SDK implementation.' },
+      { type: 'p', text: 'However, at the application level, the result is clear: FCM delivers the message to the appropriate application instance.' },
+      { type: 'h3', text: 'What Happens If the Flutter Application Process Is Terminated?' },
+      { type: 'p', text: 'This is the most important part. Suppose the user swipes away the Flutter application from the recent apps screen. The Flutter engine and the application\u2019s process may no longer be running.' },
+      { type: 'p', text: 'However, Google Play services is a separate system component. Its messaging connection is not owned by the Flutter application. Therefore, the system can still receive an eligible FCM notification.' },
+      { type: 'p', text: 'For a notification message received while the application is in the background or its process is absent, Android can display the notification without starting the Flutter application just to render it.' },
+      { type: 'p', text: 'The flow is:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `        Backend Server
+                    |
+                    v
+                   FCM
+                    |
+                    v
+           Android Transport
+                    |
+                    v
+          Google Play Services
+                    |
+                    v
+             Android System
+                    |
+                    v
+           Notification Display`,
+      },
+      { type: 'p', text: 'With FCM, the system-managed messaging connection is independent of the application\u2019s process.' },
+      { type: 'p', text: '**Important distinction:** This does not mean Android will always execute your application\u2019s background code. Displaying an eligible notification and executing application code are two different operations.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'list',
+        items: [
+          'A notification payload can be displayed by the system when the application is in the background.',
+          'A data message requires application-side processing, subject to Android\u2019s background execution rules.',
+          'A force-stopped application is a special case. Android restricts its ability to receive and process messages until the user launches it again.',
+        ],
+      },
+      { type: 'p', text: 'This is why push notification delivery and background task execution should not be treated as the same thing.' },
+
+      { type: 'h2', text: 'How Does iOS Receive Notifications When the Application Is Not Running?' },
+      { type: 'p', text: 'Apple uses a different push notification infrastructure. Instead of Google\u2019s Android transport layer, Apple devices use **Apple Push Notification service (APNs)**. APNs is Apple\u2019s cloud-based service responsible for delivering remote notifications to Apple devices.' },
+      { type: 'p', text: 'When we integrate Firebase Messaging into an iOS application, FCM communicates with APNs to deliver the notification.' },
+      { type: 'p', text: 'The architecture looks like this:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `               Application Backend
+                      |
+                      |
+                 HTTPS Request
+                      |
+                      v
+             Firebase Cloud Messaging
+                      |
+                      |
+                      v
+                     APNs
+                      |
+                      |
+              Apple Push Infrastructure
+                      |
+                      v
+                 iOS Device
+                      |
+                      v
+                     apsd
+                      |
+                      v
+             iOS Notification System
+                      |
+                      v
+                Notification Display`,
+      },
+      { type: 'p', text: 'To understand how this works, we need to examine APNs, the `apsd` daemon, and the persistent connection between an iOS device and Apple\u2019s servers.' },
+      { type: 'h3', text: 'Apple Push Notification Service (APNs)' },
+      { type: 'p', text: 'APNs is Apple\u2019s centralized infrastructure for delivering remote notifications to Apple devices.' },
+      { type: 'p', text: 'The important architectural concept is similar to Android: individual applications do not need to maintain their own permanent connections to Apple\u2019s notification servers.' },
+      { type: 'p', text: 'Instead, iOS maintains system-level connectivity to APNs.' },
+      { type: 'p', text: 'When an application registers for remote notifications, iOS communicates with APNs and obtains an APNs device token.' },
+      { type: 'p', text: 'Conceptually:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `              iOS Application
+                     |
+                     | Register for Remote Notifications
+                     |
+                     v
+                    APNs
+                     |
+                     | APNs Device Token
+                     |
+                     v
+              iOS Application`,
+      },
+      { type: 'p', text: 'When Firebase Messaging is integrated, Firebase uses the APNs registration information to establish the relationship between the Apple device and the FCM registration token.' },
+      { type: 'p', text: 'The Flutter application generally works with the FCM token, while Firebase handles the integration with APNs.' },
+      { type: 'p', text: 'There are therefore two identifiers worth distinguishing:' },
+      {
+        type: 'list',
+        items: [
+          '**APNs device token:** Identifies the application-device registration with Apple\u2019s push notification service.',
+          '**FCM registration token:** Identifies the Firebase application instance used by the backend when sending through FCM.',
+        ],
+      },
+      { type: 'h3', text: 'What Is `apsd`?' },
+      { type: 'p', text: '`apsd` stands for Apple Push Service daemon. A daemon is a background system process that runs independently of normal application processes and provides system-level services.' },
+      { type: 'p', text: 'On iOS, `apsd` is associated with Apple\u2019s push notification infrastructure.' },
+      { type: 'p', text: 'It is responsible for maintaining the device-side connection to APNs and participating in the system\u2019s push message handling.' },
+      { type: 'p', text: 'The persistent APNs connection belongs to the operating system\u2019s push infrastructure, not to your Flutter application.' },
+      { type: 'p', text: 'Consider the following simplified architecture:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `                  Apple APNs Servers
+                          |
+                          |
+                 Persistent Connection
+                          |
+                          v
+                         apsd
+                          |
+                          |
+                 iOS System Services
+                          |
+                  +-------+-------+
+                  |               |
+                  v               v
+             Application A   Application B
+                  |               |
+                  v               v
+             Notification     Notification
+                Handling        Handling`,
+      },
+      { type: 'p', text: 'The diagram represents the logical architecture, not a complete description of Apple\u2019s internal process communication.' },
+      { type: 'p', text: 'The important point is that `apsd` can maintain the system-level connection independently of whether a particular application is running.' },
+      { type: 'p', text: 'When a push message arrives, the operating system can route it through its notification infrastructure.' },
+
+      { type: 'h3', text: 'Understanding the APNs Network Connection' },
+      { type: 'p', text: 'Let\u2019s look at the network connection itself.' },
+      { type: 'p', text: 'Apple documents that iOS and other Apple devices need a persistent connection to APNs. This connection allows the device to receive push notifications and other system messages.' },
+      { type: 'p', text: 'At the network level, Apple documents TCP port `5223` for device-to-APNs communication.' },
+      { type: 'p', text: 'If the device cannot connect through port `5223`, TCP port `443` can be used as a fallback in the documented network configurations.' },
+      { type: 'p', text: 'The simplified architecture looks like this:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `                iOS Device
+                     |
+                     |
+                    apsd
+                     |
+                     |
+              TCP Connection
+                     |
+                     v
+               TLS Security
+                     |
+                     v
+              Apple APNs Servers`,
+      },
+      { type: 'p', text: 'Let\u2019s understand the network requirements:' },
+      {
+        type: 'list',
+        items: [
+          '**TCP port 5223 (Device to APNs):** Used for the primary persistent connection between an Apple device and APNs.',
+          '**TCP port 443 (Device to Apple):** Can be used as a fallback when the device cannot establish connectivity through port 5223.',
+          '**TCP port 443 or 2197 (Provider to APNs):** Used by the provider server to send notification requests to APNs over HTTP/2 secured with TLS.',
+        ],
+      },
+      { type: 'p', text: 'Notice that the provider-to-APNs connection is different from the device-to-APNs connection.' },
+      { type: 'p', text: 'The backend or push provider uses Apple\u2019s provider API, while the device maintains its own system-managed connection.' },
+      { type: 'h3', text: 'What protocol does APNs use?' },
+      { type: 'p', text: 'There are two different communication paths to understand.' },
+      { type: 'p', text: '**1. Provider server to APNs**' },
+      { type: 'p', text: 'When a backend sends notifications directly to APNs, it uses Apple\u2019s HTTP/2-based provider API over TLS.' },
+      { type: 'p', text: 'For example, the production endpoint is:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `https://api.push.apple.com`,
+      },
+      { type: 'p', text: 'The development endpoint is:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `https://api.sandbox.push.apple.com`,
+      },
+      { type: 'p', text: 'The provider authenticates using an APNs authentication token or certificate-based authentication.' },
+      { type: 'p', text: 'The provider sends an HTTP/2 request containing the notification payload and the target APNs device token.' },
+      { type: 'p', text: 'When using Firebase, FCM handles this provider-to-APNs communication on behalf of your backend.' },
+      { type: 'p', text: '**2. iOS device to APNs**' },
+      { type: 'p', text: 'The device maintains its own system-managed connection to Apple\u2019s push infrastructure. Apple documents the required network connectivity, including TCP port `5223` and the fallback to `443`.' },
+      { type: 'p', text: 'However, the internal device-side APNs messaging protocol is not a public application-level API.' },
+      { type: 'p', text: 'Therefore, we should not assume that the device uses the same HTTP/2 provider protocol that Apple\u2019s backend API exposes to developers.' },
+      { type: 'p', text: 'This distinction matters because the fact that APNs uses HTTP/2 for provider requests does not mean the iOS device maintains an HTTP/2 connection to APNs.' },
+
+      { type: 'h2', text: 'How Does `apsd` Receive and Handle a Push Notification?' },
+      { type: 'p', text: 'Let\u2019s connect the components.' },
+      { type: 'p', text: 'Suppose your backend sends a notification to an iOS user through FCM.' },
+      { type: 'p', text: 'The process can be understood as follows:' },
+      {
+        type: 'list',
+        ordered: true,
+        items: [
+          'The backend sends an authenticated HTTPS request to FCM.',
+          'FCM identifies that the target application instance belongs to an Apple device.',
+          'FCM forwards the notification to APNs using Apple\u2019s push notification infrastructure.',
+          'APNs identifies the target device and application registration.',
+          'APNs delivers the notification through the device\u2019s system-managed connection.',
+          'The iOS push notification infrastructure, associated with `apsd`, receives and participates in handling the incoming push.',
+          'iOS processes the notification according to its payload, application configuration, and current application state.',
+          'For an eligible alert notification, iOS can display the notification without starting the Flutter application.',
+        ],
+      },
+      { type: 'p', text: 'The complete flow looks like this:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `            Application Backend
+                    |
+                    | FCM HTTP v1
+                    |
+                    v
+           Firebase Cloud Messaging
+                    |
+                    | APNs Provider Interface
+                    |
+                    v
+                   APNs
+                    |
+                    | Device Push Connection
+                    |
+                    v
+                   apsd
+                    |
+                    v
+           iOS Notification Services
+                    |
+                    v
+            Notification Display`,
+      },
+      { type: 'p', text: 'The exact internal handoff between `apsd`, notification services, and application processes is managed by iOS. Developers interact with the documented notification APIs rather than implementing this internal communication themselves.' },
+      { type: 'p', text: '**Important:** `apsd` should not be thought of as a replacement for the Flutter application\u2019s notification handler. It is part of the operating system\u2019s push infrastructure. The application receives callbacks only when iOS decides that the message type and application state permit application-level handling.' },
+      { type: 'h3', text: 'Why Can iOS Display Notifications Without Running the Application?' },
+      { type: 'p', text: 'Imagine the user has completely closed your Flutter application. The application\u2019s Dart isolate is not running, and the Flutter engine is not active.' },
+      { type: 'p', text: 'However, `apsd` is an operating-system daemon, not a process owned by your application. It can maintain the APNs connection independently.' },
+      { type: 'p', text: 'When an eligible alert notification arrives, iOS can process and display it using system notification services. The application does not need to start simply to display the notification.' },
+      { type: 'p', text: 'This is the key difference between a remote alert notification and application background execution.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'list',
+        items: [
+          'An alert notification can be displayed by iOS while the application is not running.',
+          'A notification tap can launch the application and deliver the notification interaction.',
+          'A silent notification may request background execution, but iOS controls whether and when that execution happens.',
+        ],
+      },
+      { type: 'p', text: 'Silent notifications are best-effort. Developers should not assume that iOS will always wake an application to process one.' },
+
+      { type: 'h2', text: 'Why Doesn\u2019t the Application Need to Be Running?' },
+      { type: 'p', text: 'Now we can answer the central question. How can a device receive a notification when the application is terminated?' },
+      { type: 'p', text: 'Because the push notification connection is not owned by the application. It is managed by the operating system\u2019s messaging infrastructure. Consider a traditional WebSocket-based communication system:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `Application
+    |
+    | WebSocket Connection
+    |
+    v
+Backend Server`,
+      },
+      { type: 'p', text: 'If the application process is terminated, the WebSocket connection is normally lost. Push notification infrastructure works differently:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `Application Backend
+        |
+        v
+   Push Provider
+        |
+        v
+System-Managed Connection
+        |
+        v
+   Mobile OS
+        |
+        v
+Notification Display`,
+      },
+      { type: 'p', text: 'The application does not need to maintain a connection.' },
+      { type: 'p', text: 'The operating system maintains the required connectivity and can receive eligible messages independently of the application process.' },
+      { type: 'p', text: 'This is one of the main reasons push notification services are more suitable for mobile applications than maintaining a permanent WebSocket connection from every application.' },
+
+      { type: 'h2', text: 'What Happens When the Device Is Offline?' },
+      { type: 'p', text: 'What happens if the device has no internet connection when the backend sends a notification?' },
+      { type: 'p', text: 'Push notification services can retain eligible messages for later delivery, subject to their storage and expiration rules.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `Backend
+   |
+   | Send Notification
+   |
+   v
+FCM
+   |
+   | Device Offline
+   |
+   v
+Store Eligible Message Temporarily
+   |
+   |
+   | Device Comes Online
+   |
+   v
+Deliver Message`,
+      },
+      { type: 'p', text: 'However, this does not mean every notification is guaranteed to be delivered.' },
+      { type: 'p', text: 'Push notifications are a best-effort delivery mechanism. Messages can expire, be replaced under certain collapse rules, or fail because of invalid tokens, device restrictions, or platform-specific policies.' },
+      { type: 'p', text: 'FCM supports the `ttl` field to control how long a message may be retained for delivery.' },
+      { type: 'p', text: 'For example:' },
+      {
+        type: 'code',
+        lang: 'json',
+        code: `{
+  "message": {
+    "token": "FCM_REGISTRATION_TOKEN",
+    "notification": {
+      "title": "Order Update",
+      "body": "Your order is being processed."
+    },
+    "android": {
+      "ttl": "3600s"
+    }
+  }
+}`,
+      },
+      { type: 'p', text: 'Here, the message has a time-to-live of one hour.' },
+      { type: 'p', text: 'If the device cannot receive the message within that period, the message can expire instead of being delivered later.' },
+      { type: 'p', text: 'For important business events, the backend should always maintain the actual state in its database. A push notification should be treated as a signal to the application, not as the source of truth.' },
+
+      { type: 'h2', text: 'How Does Flutter Receive the Notification?' },
+      { type: 'p', text: 'So far, we have discussed how the message reaches the operating system. Now let\u2019s look at the Flutter application.' },
+      { type: 'p', text: 'The `firebase_messaging` package provides APIs to handle incoming messages and notification interactions.' },
+      { type: 'p', text: 'First, initialize Firebase:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `await Firebase.initializeApp();`,
+      },
+      { type: 'p', text: 'Then request notification permission where required:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `final settings =
+    await FirebaseMessaging.instance.requestPermission();`,
+      },
+      { type: 'p', text: 'Listen for foreground messages:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+  debugPrint('Title: \${message.notification?.title}');
+  debugPrint('Body: \${message.notification?.body}');
+});`,
+      },
+      { type: 'p', text: 'Handle notification taps when the application is already running in the background:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+  debugPrint('Notification tapped');
+});`,
+      },
+      { type: 'p', text: 'Handle the case where the application was launched by tapping a notification:' },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `final RemoteMessage? initialMessage =
+    await FirebaseMessaging.instance.getInitialMessage();`,
+      },
+      {
+        type: 'code',
+        lang: 'dart',
+        code: `if (initialMessage != null) {
+  debugPrint('Application opened from notification');
+}`,
+      },
+      { type: 'p', text: 'One important detail is that receiving a remote notification and displaying a notification are not always the same operation.' },
+      { type: 'p', text: 'For example, when a notification message arrives while the application is in the background, the operating system or platform SDK may display it automatically.' },
+      { type: 'p', text: 'When the application is in the foreground, the developer generally needs to decide how to present the notification. In Flutter, packages such as `flutter_local_notifications` are commonly used for this purpose.' },
+
+      { type: 'h2', text: 'Putting Everything Together' },
+      { type: 'p', text: 'Let\u2019s summarize the complete lifecycle using an e-commerce example. A user places an order, and the backend wants to notify the user that the order has been confirmed.' },
+      { type: 'p', text: 'The complete process looks like this:' },
+      {
+        type: 'code',
+        lang: 'text',
+        code: `1. USER PLACES AN ORDER
+          |
+          v
+2. BACKEND PROCESSES THE ORDER
+          |
+          v
+3. BACKEND CREATES A NOTIFICATION
+          |
+          v
+4. BACKEND AUTHENTICATES WITH GOOGLE
+   Using Service Account / OAuth 2.0
+          |
+          v
+5. BACKEND SENDS HTTPS REQUEST TO FCM
+   Using FCM HTTP v1 API
+          |
+          v
+6. FCM ACCEPTS AND PROCESSES THE MESSAGE
+          |
+          v
+7. FCM IDENTIFIES THE TARGET PLATFORM
+          |
+          +---------------------+
+          |                     |
+          v                     v
+      ANDROID                  iOS
+          |                     |
+          v                     v
+   Android Transport           APNs
+          |                     |
+          v                     v
+   Google Play Services        apsd
+          |                     |
+          v                     v
+   Android Notification     iOS Notification
+        System                  System
+          |                     |
+          v                     v
+   DISPLAY NOTIFICATION     DISPLAY NOTIFICATION`,
+      },
+
+      { type: 'h2', text: 'Conclusion' },
+      { type: 'p', text: 'Push notifications are more than a simple API call from a backend to a mobile application.' },
+      { type: 'p', text: 'They rely on a distributed architecture involving application servers, authentication services, cloud messaging infrastructure, platform-specific transport layers, and operating-system-level notification services.' },
+      { type: 'p', text: 'The most important concepts to remember are:' },
+      {
+        type: 'list',
+        items: [
+          'The FCM registration token identifies an application instance; it is not a persistent network connection.',
+          'The backend communicates with FCM using the HTTP v1 API over HTTPS.',
+          'FCM HTTP v1 uses OAuth 2.0 authentication, typically through a service account in a trusted backend environment.',
+          'Android uses the Android Transport Layer and shared messaging infrastructure provided through Google Play services on supported devices.',
+          'Google\u2019s Android messaging infrastructure maintains a persistent device-to-cloud connection that applications can share.',
+          'iOS uses Apple Push Notification service (APNs), with system-level push infrastructure associated with the `apsd` daemon.',
+          'The operating system manages device-side push connectivity, so the application does not need to maintain its own WebSocket connection.',
+          'A successful FCM API response means the message was accepted, not necessarily delivered or displayed.',
+          'Push notifications are best-effort. The backend database should remain the source of truth.',
+        ],
+      },
+      { type: 'p', text: 'Once we understand this architecture, integrating push notifications into Flutter becomes much easier to reason about. We are no longer simply calling a package API; we understand the infrastructure responsible for delivering a message from our backend to a device.' },
+
+      { type: 'h2', text: 'References' },
+      {
+        type: 'list',
+        ordered: true,
+        items: [
+          '[Firebase Cloud Messaging \u2014 Architectural Overview](https://firebase.google.com/docs/cloud-messaging/fcm-architecture)',
+          '[Firebase Cloud Messaging \u2014 Send Messages Using HTTP v1 API](https://firebase.google.com/docs/cloud-messaging/send/v1-api)',
+          '[FCM HTTP v1 \u2014 REST API Reference](https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages/send)',
+          '[Firebase Cloud Messaging \u2014 Network Configuration](https://firebase.google.com/docs/cloud-messaging/network-configuration)',
+          '[Firebase Cloud Messaging \u2014 Troubleshooting and FAQ](https://firebase.google.com/docs/cloud-messaging/troubleshooting)',
+          '[Android Developers \u2014 Optimize for Doze and App Standby](https://developer.android.com/training/monitoring-device-state/doze-standby)',
+          '[Apple \u2014 If Your Apple Devices Aren\u2019t Receiving Apple Push Notifications](https://support.apple.com/en-us/102266)',
+          '[Apple Platform Deployment \u2014 Configure Devices to Work with APNs](https://support.apple.com/guide/deployment/configure-devices-to-work-with-apns-dep2de55389a/web)',
+          '[Apple Developer \u2014 Establishing a Connection to APNs](https://developer.apple.com/documentation/usernotifications/establishing-a-connection-to-apns)',
+          '[Apple Developer \u2014 Sending Notification Requests to APNs](https://developer.apple.com/documentation/UserNotifications/sending-notification-requests-to-apns)',
+        ],
+      },
+    ],
+  },
+
+  {
     slug: 'understanding-flutter-layout-constraints',
     title: 'Understanding Flutter Layout Constraints: How Flutter Actually Decides Widget Sizes',
     subtitle:
