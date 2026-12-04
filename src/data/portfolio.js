@@ -28,7 +28,7 @@ export const links = {
 export const skills = [
   { group: 'Languages', items: ['Dart', 'JavaScript'] },
   { group: 'Backend', items: ['Firebase', 'Node.js'] },
-  { group: 'State management', items: ['Provider', 'GetX'] },
+  { group: 'State management', items: ['Provider', 'GetX', 'Riverpod'] },
   { group: 'Architecture', items: ['Feature-based', 'Clean Architecture'] },
   { group: 'Local database', items: ['Hive', 'SQFLite', 'Drift'] },
   { group: 'Networking', items: ['REST (HTTP, Dio)', 'Socket.IO'] },
@@ -42,6 +42,7 @@ export const skills = [
       'Postman',
       'Firebase Console',
       'Git',
+      'GitHub Actions',
     ],
   },
 ]
@@ -50,9 +51,9 @@ export const skills = [
 // Jobs run newest-first; projects within a job are ordered by emphasis.
 export const experience = [
   {
-    role: 'Junior Software Engineer',
+    role: 'Software Engineer',
     company: '6amTech',
-    period: 'May 2025 – Present',
+    period: 'May 2026 – Present',
     projects: [
       {
         name: 'SixValley — Multi-Vendor E-Commerce (User, Vendor & Delivery apps)',
@@ -88,7 +89,7 @@ export const experience = [
   {
     role: 'Flutter Developer Intern',
     company: '6amTech',
-    period: '4-month internship',
+    period: 'December 2025 – April 2026',
     projects: [
       {
         name: 'SixValley, Hexacom & GroFresh',
@@ -106,6 +107,21 @@ export const experience = [
           'REST',
           'Google Analytics',
         ],
+      },
+    ],
+  },
+  {
+    role: 'Freelance Flutter Developer',
+    company: 'Client Project',
+    period: 'February 2025 – December 2025',
+    projects: [
+      {
+        name: 'Stock Management Application',
+        highlights: [
+          'Developed a stock management application from scratch, translating client business requirements into a complete mobile app.',
+          'Managed end-to-end development: requirement analysis, architecture, UI, state management, and feature development.',
+        ],
+        stack: ['Material Design', 'Node.js', 'HTTP', 'Riverpod'],
       },
     ],
   },
@@ -154,7 +170,7 @@ export const projects = [
       'Live routing between users via OpenStreetMap + OSRM, auto-recalculated off-track.',
       'Real-time chat with history, unread counters, and background-only notifications.',
     ],
-    stack: ['Flutter', 'Node.js', 'Socket.IO', 'OSRM', 'Provider'],
+    stack: ['Flutter', 'Node.js', 'Socket.IO', 'OSRM', 'Riverpod'],
     links: [{ type: 'github', url: 'https://github.com/anjumArnab/Here-We-Go' }],
   },
   {
@@ -163,6 +179,7 @@ export const projects = [
       'Multi-account Firebase authentication. Supports email/password, Google, Facebook, and phone sign-in, and switches securely between multiple Firebase accounts.',
     highlights: [
       'Node.js + Firebase Admin SDK service to mint custom tokens, beating the single-account limit.',
+      'Implemented a CI/CD pipeline using GitHub Actions to automate project validation, testing, and build workflows.',
       'Secure account switching via token-based auth and encrypted local storage.',
       'Full flows: registration, password reset, email verification, account deletion.',
     ],
