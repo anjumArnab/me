@@ -10,7 +10,7 @@ export const profile = {
   statusLine: '~/dhaka · flutter developer',
   available: false,
   tagline:
-    'I build cross-platform apps with Flutter — shipping real features on a live multi-vendor e-commerce platform, and building side projects across real-time location, auth, and local-first data.',
+    'I build cross-platform apps with Flutter — shipping real features on a live multi-vendor e-commerce platform, and building meaningful projects across real-time location, auth, and local-first data.',
   summary:
     'Flutter developer with practical experience building and maintaining cross-platform mobile and web applications. I contributed to a live multi-vendor e-commerce platform used by real customers, with project work spanning real-time location systems, Firebase authentication, real-time databases, push notifications, and deep linking. Comfortable with clean architecture, state management, and API integration — and steadily deepening my backend skills with Node.js.',
 }
@@ -234,7 +234,7 @@ export const dartOop = {
     'But the examples were always abstract — Animal, Cat, Vehicle — and I could never connect inheritance, abstraction, and polymorphism to real app-development scenarios. Many tutorials still teach it this way.',
   ],
   solution:
-    'So I built a Dart OOP reference where every example is aligned with practical, real-world app-development use cases — not animals and vehicles.',
+    'So I built a Dart OOP reference where every example is aligned with practical, real-world app-development use cases.',
   // Rendered as a git-style diff: 'del' (abstract) vs 'add' (real app).
   diff: {
     file: 'payment_method.dart',

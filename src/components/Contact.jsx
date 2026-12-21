@@ -21,8 +21,7 @@ export default function Contact() {
         <p className="eyebrow">contact</p>
         <h2 className="contact__title">Let's build something.</h2>
         <p className="contact__lead">
-          I'm open to Flutter roles and freelance work. The fastest way to reach me is email —
-          I usually reply within a day.
+          I am open to Flutter roles and freelance work. The fastest way to reach me is email.
         </p>
 
         <div className="contact__row">
